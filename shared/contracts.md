@@ -94,3 +94,59 @@ https://{CLOUDFRONT_DOMAIN}/final/{sessionId}.jpg
 | `BEDROCK_MODEL_ID` | Bedrock model / inference profile ID | `us.stability.stable-image-remove-background-v1:0` | `process-photo` |
 | `DEFAULT_EVENT_ID` | Default event ID when unspecified | `default` | `process-photo` |
 | `CLOUDFRONT_DOMAIN` | CloudFront distribution domain | `d123456789.cloudfront.net` | Kiosk frontend |
+
+---
+
+## 5. Face Object (v2, proposed. Confirm with the team)
+
+Produced by the kiosk detector (`apps/kiosk/lib/vision`), sent inside `analysis.faces`, and consumed by
+`shared/scoring` and `shared/hat-math`. TypeScript source: `shared/hat-math/types.ts`.
+
+```ts
+type Point = { x: number; y: number };
+type Face = {
+  box: { x: number; y: number; width: number; height: number };
+  confidence: number;            // 0..1
+  leftEye: Point;  rightEye: Point;
+  nose: Point;
+  mouthLeft: Point; mouthRight: Point;
+};
+```
+
+- Coordinates are **pixels of the image the face was detected on** (for the photo: the uploaded 3:4 still).
+- **Left/right mean as seen in the image**, so on an upright face `leftEye.x < rightEye.x`.
+  YuNet reports landmarks from the subject's point of view (its "right eye" is on the image left), so the
+  detector must remap them.
+- Live detection returns faces in **raw (unmirrored) video pixels**. The live overlay mirrors them with
+  `mirrorFace()` because the preview is shown mirrored. The captured still is mirrored *before* detection, so
+  its landmarks already match the uploaded JPEG.
+
+---
+
+## 6. Hat Placement (`shared/hat-math`)
+
+`computeHatTransform(face)` returns `{ cx, cy, width, rotationRad, rotationDeg }` or `null` (skip the face).
+The kiosk canvas preview and the processing Lambda (Sharp) both call it, so they always agree.
+All constants live in `shared/hat-math/hat-config.ts`.
+
+Let `L`, `R` be the eye centres, `M = (L + R) / 2`, `d = |R − L|`, and `e = (R − L) / d` the unit vector along the eye line.
+
+| Quantity | Rule | Constant (default) |
+|---|---|---|
+| Rotation | `θ = atan2(R.y − L.y, R.x − L.x)`, clockwise-positive in y-down pixels. The same sign works for canvas `rotate(rad)` and Sharp `rotate(deg)`. | none |
+| Up direction | `u = (sin θ, −cos θ)` | none |
+| Effective eye distance | `d' = max(d, box.width × boxWidthToEyeDistance)`, so turned heads don't shrink the hat | `0.42` |
+| Width | `width = widthPerEyeDistance × d'` (height follows the hat PNG's aspect ratio) | `2.6` |
+| Yaw proxy | `yaw = dot(nose − M, e) / d`, clamped to `±maxYaw` | `maxYaw = 0.6` |
+| Brim anchor | `(cx, cy) = M + u · brimOffsetPerEyeDistance · d' − e · yawShift · yaw · d'`. The sideways term moves the hat toward the back of a turned head. | `1.15`, `1.5` |
+| Anchor in the PNG | point `(anchor.x × W, anchor.y × H)` of the hat image is placed on `(cx, cy)` | `{ x: 0.5, y: 0.86 }` |
+| Unusable face | missing or non-finite eyes, or `d < minEyeDistancePx`, returns `null` | `8` |
+
+Drawing:
+
+- **Canvas:** `translate(cx, cy)`, `rotate(rotationRad)`, then `drawImage(hat, ...hatDrawRect(size))`.
+- **Sharp:** `resize(width, height)` in its own pipeline (Sharp always rotates *before* resizing within one pipeline), then
+  `rotate(rotationDeg, transparent background)`, read the rotated size back, and paste at `rotatedTopLeft(t, size, rotatedSize)`.
+  Hats that extend past the image edge are cropped to the visible part before compositing.
+
+Hat asset: `assets/hats/santa.png` (818×671, transparent), with the fur brim centred along the bottom. Frames are 1200×1600 transparent PNGs.
