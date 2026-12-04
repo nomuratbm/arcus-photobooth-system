@@ -12,6 +12,8 @@
     "test:bedrock": "tsx tests/test-bedrock.ts",
     "test:composite": "tsx tests/local-runner.ts",
     "test:sample": "tsx tests/process-sample.ts",
+    "compose:harness": "tsx scripts/compose-harness.ts",
+    "compose:preview": "tsx scripts/preview-server.ts",
     "package": "bash scripts/package-lambda.sh arm64",
     "package:x64": "bash scripts/package-lambda.sh x64"
   },
@@ -25,6 +27,7 @@
     "sharp": "^0.33.5"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@types/aws-lambda": "^8.10.147",
     "@types/node": "^22.13.4",
     "esbuild": "^0.25.0",
