@@ -4,6 +4,29 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
 export const SESSION_COOKIE = "kiosk_admin";
+export const SESSION_TTL_SECONDS = 60 * 60 * 8;
+
+const TOKEN_RE = /^(\d+)\.([0-9a-f]{64})$/;
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILED_ATTEMPTS_PER_CLIENT = 5;
+const MAX_FAILED_ATTEMPTS_GLOBAL = 20;
+const MAX_RATE_LIMIT_ENTRIES = 500;
+const GLOBAL_BUCKET_KEY = "__global__";
+
+type AttemptBucket = {
+  attempts: number[];
+};
+
+const failedAttempts = new Map<string, AttemptBucket>();
+
+export function getConfiguredAdminPassword(): string | null {
+  const value = process.env.ADMIN_PASSWORD?.trim();
+  return value ? value : null;
+}
+
+export function isAdminAuthConfigured(): boolean {
+  return getConfiguredAdminPassword() !== null;
+}
 
 export function passwordsMatch(left: string, right: string): boolean {
   const a = createHash("sha256").update(left).digest();
@@ -11,8 +34,43 @@ export function passwordsMatch(left: string, right: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-export function adminSessionToken(password: string): string {
-  return createHmac("sha256", password).update("arcus-kiosk-admin").digest("hex");
+function signSessionExpiry(password: string, expiresAtSeconds: number): string {
+  return createHmac("sha256", password)
+    .update(`arcus-kiosk-admin:v2:${expiresAtSeconds}`)
+    .digest("hex");
+}
+
+export function createAdminSessionToken(
+  password: string,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): string {
+  const expiresAt = nowSeconds + SESSION_TTL_SECONDS;
+  const signature = signSessionExpiry(password, expiresAt);
+  return `${expiresAt}.${signature}`;
+}
+
+export function verifyAdminSessionToken(
+  token: string | undefined,
+  password: string | null,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): boolean {
+  if (!token || !password) return false;
+
+  const match = TOKEN_RE.exec(token);
+  if (!match) return false;
+
+  const expiresAt = Number(match[1]);
+  if (!Number.isSafeInteger(expiresAt) || expiresAt <= nowSeconds) {
+    return false;
+  }
+
+  // Reject tokens claiming an expiry farther ahead than the server TTL allows.
+  if (expiresAt > nowSeconds + SESSION_TTL_SECONDS + 60) {
+    return false;
+  }
+
+  const expectedSignature = signSessionExpiry(password, expiresAt);
+  return passwordsMatch(match[2], expectedSignature);
 }
 
 export function adminCookieOptions() {
@@ -21,17 +79,91 @@ export function adminCookieOptions() {
     sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 8,
+    maxAge: SESSION_TTL_SECONDS,
   };
 }
 
 export async function verifyAdminSession(): Promise<boolean> {
-  const password = process.env.ADMIN_PASSWORD;
+  const password = getConfiguredAdminPassword();
   if (!password) return false;
 
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
-  if (!token) return false;
+  return verifyAdminSessionToken(token, password);
+}
 
-  return passwordsMatch(token, adminSessionToken(password));
+function pruneAttempts(bucket: AttemptBucket, nowMs: number): number[] {
+  const cutoff = nowMs - RATE_LIMIT_WINDOW_MS;
+  bucket.attempts = bucket.attempts.filter((ts) => ts > cutoff);
+  return bucket.attempts;
+}
+
+function pruneMapIfNeeded(nowMs: number): void {
+  if (failedAttempts.size < MAX_RATE_LIMIT_ENTRIES) return;
+  for (const [key, bucket] of failedAttempts) {
+    if (pruneAttempts(bucket, nowMs).length === 0) {
+      failedAttempts.delete(key);
+    }
+  }
+  if (failedAttempts.size >= MAX_RATE_LIMIT_ENTRIES) {
+    const oldestKey = failedAttempts.keys().next().value;
+    if (oldestKey !== undefined) {
+      failedAttempts.delete(oldestKey);
+    }
+  }
+}
+
+function checkBucketLimit(
+  key: string,
+  maxAttempts: number,
+  nowMs: number,
+): { allowed: boolean; retryAfterSeconds: number } {
+  const bucket = failedAttempts.get(key);
+  if (!bucket) return { allowed: true, retryAfterSeconds: 0 };
+
+  const recent = pruneAttempts(bucket, nowMs);
+  if (recent.length === 0) {
+    failedAttempts.delete(key);
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+
+  if (recent.length >= maxAttempts) {
+    const retryAfterMs = Math.max(1000, recent[0] + RATE_LIMIT_WINDOW_MS - nowMs);
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.ceil(retryAfterMs / 1000),
+    };
+  }
+
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+function recordBucketFailure(key: string, nowMs: number): void {
+  pruneMapIfNeeded(nowMs);
+  const existing = failedAttempts.get(key);
+  if (existing) {
+    pruneAttempts(existing, nowMs).push(nowMs);
+  } else {
+    failedAttempts.set(key, { attempts: [nowMs] });
+  }
+}
+
+export function checkLoginRateLimit(
+  clientKey: string,
+  nowMs = Date.now(),
+): { allowed: boolean; retryAfterSeconds: number } {
+  const perClient = checkBucketLimit(clientKey, MAX_FAILED_ATTEMPTS_PER_CLIENT, nowMs);
+  if (!perClient.allowed) return perClient;
+
+  return checkBucketLimit(GLOBAL_BUCKET_KEY, MAX_FAILED_ATTEMPTS_GLOBAL, nowMs);
+}
+
+export function recordFailedLoginAttempt(clientKey: string, nowMs = Date.now()): void {
+  recordBucketFailure(clientKey, nowMs);
+  recordBucketFailure(GLOBAL_BUCKET_KEY, nowMs);
+}
+
+export function clearLoginAttempts(clientKey: string): void {
+  failedAttempts.delete(clientKey);
+  failedAttempts.delete(GLOBAL_BUCKET_KEY);
 }

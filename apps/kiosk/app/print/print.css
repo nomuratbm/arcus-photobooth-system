@@ -1,0 +1,96 @@
+/*
+ * Print desk styles and isolated single-photo print stylesheet.
+ *
+ * Color fallbacks align with the X-Mas theme palette (--color-nice / --color-naughty)
+ * so this route remains cohesive both before and after the global holiday theme lands.
+ *
+ * Physical paper size is an open team decision (digital output is 1200x1600, 3:4 portrait,
+ * which does not match 4x6 in / 2:3). Once the team confirms the physical media size,
+ * update the @page size declaration below (for example: `size: 4in 6in;` or `size: A6 portrait;`).
+ */
+
+:root {
+  --print-nice: var(--color-nice, #2e9e5b);
+  --print-naughty: var(--color-naughty, #c0272d);
+  --print-page-margin: 0mm;
+}
+
+.print-badge-nice {
+  background-color: color-mix(in srgb, var(--print-nice) 20%, transparent);
+  border-color: color-mix(in srgb, var(--print-nice) 60%, transparent);
+  color: #b7f0cc;
+}
+
+.print-badge-naughty {
+  background-color: color-mix(in srgb, var(--print-naughty) 22%, transparent);
+  border-color: color-mix(in srgb, var(--print-naughty) 65%, transparent);
+  color: #ffc7c9;
+}
+
+.print-badge-unknown {
+  background-color: color-mix(in srgb, var(--color-paper) 10%, transparent);
+  border-color: color-mix(in srgb, var(--color-paper) 28%, transparent);
+  color: color-mix(in srgb, var(--color-paper) 75%, transparent);
+}
+
+.print-sheet {
+  display: none;
+}
+
+@page {
+  size: portrait;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    width: 100%;
+    height: auto;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-root {
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+
+  .print-sheet {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 100vw;
+    height: 100vh;
+    margin: 0;
+    padding: var(--print-page-margin);
+    box-sizing: border-box;
+    background: #ffffff;
+    overflow: hidden;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .print-sheet-image {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
