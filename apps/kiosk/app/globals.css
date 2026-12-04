@@ -20,7 +20,17 @@ body {
   font-family: var(--font-sans);
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+  touch-action: pan-x pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Staff login on /print still needs normal typing and selection. */
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .print-card {
