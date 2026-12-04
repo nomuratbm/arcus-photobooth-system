@@ -10,7 +10,7 @@ const staffLink = (
 );
 
 const title = (
-  <h1 className="font-display text-5xl tracking-wide sm:text-6xl">ARCUS PHOTOBOOTH</h1>
+  <h1 className="font-display text-5xl tracking-wide sm:text-6xl">Naughty or Nice Photobooth</h1>
 );
 
 const proceedLink = (
