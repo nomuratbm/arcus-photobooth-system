@@ -1,31 +1,30 @@
 import Link from "next/link";
 import { FramePicker } from "@/components/frame-picker";
-import { framePreviewSrc, getPublicConfig } from "@/lib/public-config";
+import { HolidayDecor } from "@/components/holiday-decor";
+import { OrgHeader } from "@/components/org-header";
 
 const exitLink = (
-  <Link href="/" className="rounded-full border border-paper/30 px-4 py-2 text-sm">
+  <Link href="/" className="rounded-full border border-paper/30 px-5 py-2 text-sm">
     Exit
   </Link>
 );
 
 export default function FramePage() {
-  const config = getPublicConfig();
-  const frames = config.frames.map((frame) => ({
-    id: frame.id,
-    label: frame.label,
-    src: framePreviewSrc(config.eventId, frame.id),
-  }));
-
   return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-8 px-6 py-8">
-      <header className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-sm tracking-[0.2em] text-paper/70 uppercase">ARCUS</p>
-          <h1 className="font-display text-4xl">Choose a frame</h1>
-        </div>
-        {exitLink}
-      </header>
-      <FramePicker frames={frames} />
-    </main>
+    <>
+      <HolidayDecor />
+      <OrgHeader />
+      <main className="relative z-10 mx-auto flex min-h-dvh max-w-3xl flex-col gap-10 px-6 pt-28 pb-10">
+        <header className="flex items-start justify-between gap-4">
+          <div className="space-y-2">
+            <p className="text-sm tracking-[0.2em] text-paper/70 uppercase">ARCUS Photobooth</p>
+            <h1 className="font-display text-5xl leading-tight">Which list will you be on?</h1>
+            <p className="text-lg text-paper/80">Your smile decides which frame you get.</p>
+          </div>
+          {exitLink}
+        </header>
+        <FramePicker />
+      </main>
+    </>
   );
 }

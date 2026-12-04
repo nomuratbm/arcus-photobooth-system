@@ -1,21 +1,20 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
 const DEFAULT_CAMERA = "default";
 
-type FrameChoice = {
-  id: string;
-  label: string;
-  src: string;
-};
-
 type CameraChoice = {
   id: string;
   label: string;
 };
+
+// Placeholders until the real Nice and Naughty frames are ready.
+const POSSIBLE_FRAMES = [
+  { id: "nice", label: "Nice list", ringClass: "ring-nice", tiltClass: "-rotate-2" },
+  { id: "naughty", label: "Naughty list", ringClass: "ring-naughty", tiltClass: "rotate-2" },
+];
 
 function preloadCameraBooth() {
   if (typeof window === "undefined") return;
@@ -35,48 +34,15 @@ function videoInputs(devices: MediaDeviceInfo[]): CameraChoice[] {
   return cameras;
 }
 
-function FrameLook({
-  src,
-  missing,
-  onMissing,
-}: {
-  src: string;
-  missing: boolean;
-  onMissing: () => void;
-}) {
-  return (
-    // Preview is the real curated strip (600x1697 artwork); cap the height so
-    // the tall frame never pushes the camera picker off-screen.
-    <div className="relative aspect-[600/1697] max-h-[60dvh] w-full overflow-hidden bg-black">
-      {missing ? (
-        <div className="absolute inset-0 border-[10px] border-paper" />
-      ) : (
-        <Image
-          src={src}
-          alt=""
-          fill
-          unoptimized
-          sizes="256px"
-          onError={onMissing}
-          className="object-contain"
-        />
-      )}
-    </div>
-  );
-}
-
-export function FramePicker({ frames }: { frames: FrameChoice[] }) {
-  const [frameId, setFrameId] = useState(frames[0]?.id ?? "default");
+export function FramePicker() {
   const [cameraId, setCameraId] = useState(DEFAULT_CAMERA);
   const [cameras, setCameras] = useState<CameraChoice[]>([]);
-  const [missingFrames, setMissingFrames] = useState<ReadonlySet<string>>(new Set());
-  const selected = frames.find((frame) => frame.id === frameId) ?? frames[0];
   const cameraStillListed =
     cameraId === DEFAULT_CAMERA || cameras.some((camera) => camera.id === cameraId);
   const selectedCamera = cameraStillListed ? cameraId : DEFAULT_CAMERA;
-  const cameraParams = new URLSearchParams({ frame: frameId });
+  const cameraParams = new URLSearchParams();
   if (selectedCamera !== DEFAULT_CAMERA) cameraParams.set("camera", selectedCamera);
-  const showChoices = frames.length > 1;
+  const query = cameraParams.toString();
 
   useEffect(() => {
     const media = navigator.mediaDevices;
@@ -119,55 +85,24 @@ export function FramePicker({ frames }: { frames: FrameChoice[] }) {
     };
   }, []);
 
-  function markFrameMissing(id: string) {
-    setMissingFrames((current) => {
-      if (current.has(id)) return current;
-      const next = new Set(current);
-      next.add(id);
-      return next;
-    });
-  }
-
   return (
-    <div className="flex w-full max-w-md flex-col items-start gap-8">
-      {selected ? (
-        <figure className="w-64">
-          <FrameLook
-            src={selected.src}
-            missing={missingFrames.has(selected.id)}
-            onMissing={() => markFrameMissing(selected.id)}
-          />
-          <figcaption className="mt-3 text-sm text-paper/80">{selected.label}</figcaption>
-        </figure>
-      ) : null}
-      {showChoices ? (
-        <div className="flex flex-wrap gap-3" role="group" aria-label="Frames">
-          {frames.map((frame) => {
-            const pressed = frame.id === frameId;
-            return (
-              <button
-                key={frame.id}
-                type="button"
-                aria-pressed={pressed}
-                onClick={() => setFrameId(frame.id)}
-                className={
-                  pressed
-                    ? "w-28 rounded-2xl p-1 ring-2 ring-amber"
-                    : "w-28 rounded-2xl p-1 ring-1 ring-paper/30"
-                }
-              >
-                <FrameLook
-                  src={frame.src}
-                  missing={missingFrames.has(frame.id)}
-                  onMissing={() => markFrameMissing(frame.id)}
-                />
-                <span className="mt-1 block text-center text-xs">{frame.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-      <label className="block w-full space-y-2">
+    <div className="flex w-full flex-col items-stretch gap-10">
+      <div className="grid grid-cols-2 gap-6">
+        {POSSIBLE_FRAMES.map((frame) => (
+          <figure
+            key={frame.id}
+            className={`rounded-xl bg-paper p-3 pb-4 text-ink shadow-2xl ${frame.tiltClass}`}
+          >
+            <div
+              className={`candy grid aspect-[3/4] w-full place-items-center rounded-md ring-4 ring-inset ${frame.ringClass}`}
+            >
+              <span className="text-sm text-ink/50">Frame preview</span>
+            </div>
+            <figcaption className="font-display mt-3 text-center text-3xl">{frame.label}</figcaption>
+          </figure>
+        ))}
+      </div>
+      <label className="block w-full max-w-md space-y-2">
         <span className="text-sm tracking-wide text-paper/70 uppercase">Camera</span>
         <select
           value={selectedCamera}
@@ -183,12 +118,12 @@ export function FramePicker({ frames }: { frames: FrameChoice[] }) {
         </select>
       </label>
       <Link
-        href={`/camera?${cameraParams.toString()}`}
+        href={query ? `/camera?${query}` : "/camera"}
         onMouseEnter={preloadCameraBooth}
         onFocus={preloadCameraBooth}
-        className="rounded-full bg-amber px-8 py-3 font-medium text-ink"
+        className="btn-gold self-start"
       >
-        Proceed
+        Open camera
       </Link>
     </div>
   );
