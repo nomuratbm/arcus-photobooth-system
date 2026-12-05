@@ -58,23 +58,61 @@ const HTML_PAGE = `<!doctype html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ARCUS X-Mas Edition — Compositing &amp; Overlay Workbench</title>
+  <script>
+    try {
+      const t = localStorage.getItem('arcus-workbench-theme');
+      if (t === 'pine' || t === 'snow' || t === 'paper') document.documentElement.setAttribute('data-theme', t);
+    } catch {}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root {
+    :root,
+    :root[data-theme="paper"] {
       color-scheme: light;
-      /* Strict 4-color holiday printshop palette */
-      --bg: #F7F3EB;           /* Primary background: warm archival cotton */
-      --surface: #EFE9DC;      /* Surface tint: pressed linen */
-      --ink: #172B22;          /* High-contrast ink: deep winter spruce */
-      --ink-muted: #4F6158;    /* Tonal spruce secondary copy */
-      --accent: #9E2A2B;       /* Single muted accent: classic cranberry wax */
-      --rule: #D8D0C1;         /* Crisp 1px border rule */
+      --bg: #F7F3EB;               /* Primary background: warm archival cotton */
+      --surface: #EFE9DC;          /* Surface tint: pressed linen */
+      --ink: #172B22;              /* High-contrast ink: deep winter spruce */
+      --ink-hover: #243F32;
+      --ink-muted: #4F6158;
+      --accent: #9E2A2B;           /* Single muted accent: classic cranberry wax */
+      --accent-hover: #842223;
+      --accent-contrast: #F7F3EB;
+      --rule: #D8D0C1;
+      --drop-bg: rgba(247, 243, 235, 0.92);
 
       --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
       --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    :root[data-theme="pine"] {
+      color-scheme: dark;
+      --bg: #0C1D15;               /* Primary background: deep balsam forest */
+      --surface: #13291F;          /* Surface tint: dark spruce bough */
+      --ink: #F2ECE1;              /* High-contrast ink: candlelit parchment */
+      --ink-hover: #DFD7C8;
+      --ink-muted: #9CB0A5;
+      --accent: #B83B3D;           /* Single muted accent: winter holly berry */
+      --accent-hover: #A13133;
+      --accent-contrast: #F7F3EB;
+      --rule: #233F32;
+      --drop-bg: rgba(12, 29, 21, 0.92);
+    }
+
+    :root[data-theme="snow"] {
+      color-scheme: dark;
+      --bg: #0F1722;               /* Primary background: snowy winter night */
+      --surface: #162130;          /* Surface tint: frosted slate */
+      --ink: #EDF2F7;              /* High-contrast ink: fresh snowdrift */
+      --ink-hover: #D6E0EB;
+      --ink-muted: #97A6B8;
+      --accent: #B54448;           /* Single muted accent: muted hearth red */
+      --accent-hover: #9D393D;
+      --accent-contrast: #F7F3EB;
+      --rule: #273548;
+      --drop-bg: rgba(15, 23, 34, 0.92);
     }
 
     *, *::before, *::after {
@@ -153,11 +191,46 @@ const HTML_PAGE = `<!doctype html>
       border-bottom-color: var(--accent);
     }
 
+    .masthead-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding-bottom: 14px;
+    }
     .masthead-meta {
-      padding-bottom: 18px;
       font-family: var(--font-mono);
       font-size: 11.5px;
       color: var(--ink-muted);
+    }
+    .theme-Cluster {
+      display: inline-flex;
+      border: 1px solid var(--rule);
+      background-color: var(--surface);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .theme-btn {
+      appearance: none;
+      border: none;
+      border-right: 1px solid var(--rule);
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: background-color 160ms ease-out, color 160ms ease-out;
+    }
+    .theme-btn:last-child {
+      border-right: none;
+    }
+    .theme-btn:hover {
+      color: var(--ink);
+    }
+    .theme-btn.active {
+      background-color: var(--ink);
+      color: var(--bg);
     }
 
     /* Asymmetric Split Workbench (Left Rail + Inspection Floor) */
@@ -253,15 +326,17 @@ const HTML_PAGE = `<!doctype html>
       color: var(--bg);
     }
     .btn.primary:hover {
-      background-color: #223d31;
+      background-color: var(--ink-hover);
+      border-color: var(--ink-hover);
     }
     .btn.accent {
       background-color: var(--accent);
       border-color: var(--accent);
-      color: var(--bg);
+      color: var(--accent-contrast);
     }
     .btn.accent:hover {
-      background-color: #842223;
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
     }
     .btn.text-action {
       padding: 4px 8px;
@@ -334,7 +409,7 @@ const HTML_PAGE = `<!doctype html>
     }
     .seg-option.active-cranberry {
       background-color: var(--accent);
-      color: var(--bg);
+      color: var(--accent-contrast);
     }
 
     /* Checkboxes */
@@ -548,7 +623,7 @@ const HTML_PAGE = `<!doctype html>
       z-index: 10;
       display: none;
       place-items: center;
-      background-color: rgba(247, 243, 235, 0.92);
+      background-color: var(--drop-bg);
       color: var(--ink);
       font-family: var(--font-serif);
       font-size: 18px;
@@ -698,7 +773,14 @@ const HTML_PAGE = `<!doctype html>
         <button class="tab-link" id="tabSheet">Six-Up Contact Sheet</button>
       </nav>
 
-      <div class="masthead-meta" id="assetStatus">Loading assets…</div>
+      <div class="masthead-right">
+        <div class="masthead-meta" id="assetStatus">Loading assets…</div>
+        <div class="theme-Cluster" role="group" aria-label="Color theme">
+          <button class="theme-btn active" data-theme-choice="paper">Paper</button>
+          <button class="theme-btn" data-theme-choice="pine">Dark Pine</button>
+          <button class="theme-btn" data-theme-choice="snow">Snowy Night</button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -1653,6 +1735,20 @@ const HTML_PAGE = `<!doctype html>
       if (!sheetUrl) void generateSheet();
     };
     document.getElementById('btnRegenSheet').onclick = () => void generateSheet();
+
+    // Theme Switcher (Paper / Dark Pine / Snowy Night)
+    function applyTheme(theme) {
+      const valid = ['paper', 'pine', 'snow'].includes(theme) ? theme : 'paper';
+      document.documentElement.setAttribute('data-theme', valid);
+      localStorage.setItem('arcus-workbench-theme', valid);
+      document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-theme-choice') === valid);
+      });
+    }
+    applyTheme(localStorage.getItem('arcus-workbench-theme') || 'paper');
+    document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => applyTheme(btn.getAttribute('data-theme-choice')));
+    });
 
     const info = await fetch('/api/status').then((r) => r.json());
     document.getElementById('assetStatus').textContent = info.sourceNote;
