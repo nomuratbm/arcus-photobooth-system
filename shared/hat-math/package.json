@@ -12,6 +12,7 @@
     "sync:kiosk": "node scripts/sync-kiosk.mjs"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "typescript": "^5.7.3",
     "vitest": "^3.0.5"
   }
