@@ -30,7 +30,7 @@ interface AnalysisFile {
   faces?: Face[];
 }
 
-interface HarnessCase {
+export interface HarnessCase {
   id: string;
   label: string;
   photoBuffer: Buffer;
@@ -218,7 +218,7 @@ function makeIllustratedFace(
   return { face, svg };
 }
 
-async function buildDefaultShowcaseCases(): Promise<HarnessCase[]> {
+export async function buildDefaultShowcaseCases(): Promise<HarnessCase[]> {
   const samplePhotoPath = resolve(SERVICE_DIR, 'tests/samples/guest_sample.jpg');
   const sampleJsonPath = resolve(SERVICE_DIR, 'tests/fixtures/analysis/guest_sample.json');
   const samplePhoto = readFileSync(samplePhotoPath);
@@ -368,7 +368,7 @@ function escapeXml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
-async function renderContactSheet(
+export async function renderContactSheet(
   items: Array<{ label: string; verdict: Verdict; faceCount: number; jpeg: Buffer }>,
 ): Promise<Buffer> {
   const cols = Math.min(3, Math.max(1, items.length));
