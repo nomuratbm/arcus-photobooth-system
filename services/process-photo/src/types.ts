@@ -1,8 +1,3 @@
-import type { Face } from '../../../shared/hat-math/index.js';
-import type { ComposeAssets, Verdict } from './compose/index.js';
-
-export type { Face, Verdict };
-
 export type PhotoStatus = 'connected' | 'processing' | 'done' | 'error';
 
 export type ProcessingErrorCode =
@@ -11,66 +6,48 @@ export type ProcessingErrorCode =
   | 'ASSET_MISSING'
   | 'INTERNAL';
 
-export interface EncodedJpegResult {
-  jpegBuffer: Buffer;
+export type Verdict = 'nice' | 'naughty';
+
+/** 2D pixel coordinate with origin (0, 0) at top-left (+x right, +y down). */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** Alias matching scoring contract naming. */
+export type Point2D = Point;
+
+/** Axis-aligned face bounding box in pixel coordinates. */
+export interface FaceBox {
+  x: number;
+  y: number;
   width: number;
   height: number;
-  encodeMs: number;
 }
 
-export interface PipelineInput {
-  /** Auto-oriented photo buffer in the coordinate space of `faces`. */
-  image: Buffer;
-  /** Detected faces whose coordinates match `image`. */
-  faces: readonly Face[];
-  /** Classification verdict selecting the overlay frame. */
-  verdict: Verdict;
-  /** Pre-loaded compose assets; when omitted, `bucket` (and optional `eventId`) are used. */
-  assets?: ComposeAssets;
-  /** S3 bucket for loading compose assets if `assets` is omitted. */
-  bucket?: string;
-  /** Event identifier for frame asset lookup (defaults to `'default'`). */
-  eventId?: string;
-  /** JPEG output quality (1..100, default 90). */
-  jpegQuality?: number;
+/** Alias matching scoring contract naming. */
+export type BoundingBox = FaceBox;
+
+/**
+ * Detected face in pixel coordinates of the image it was analyzed on.
+ * Left/right refer to left/right as seen in the image (viewer perspective).
+ */
+export interface Face {
+  box: FaceBox;
+  confidence: number;
+  leftEye: Point;
+  rightEye: Point;
+  nose: Point;
+  mouthLeft: Point;
+  mouthRight: Point;
 }
 
-export interface PipelineTimings {
-  assetsMs: number;
-  hatsMs: number;
-  frameMs: number;
-  encodeMs: number;
-  totalMs: number;
-}
-
-export interface PipelineResult {
-  jpegBuffer: Buffer;
-  verdict: Verdict;
+/** Face detection and smile scoring payload stored in DynamoDB for v2 processing. */
+export interface FaceAnalysis {
   width: number;
   height: number;
-  outputBytes: number;
-  timings: PipelineTimings;
-}
-
-export type PipelineRunner = (input: PipelineInput) => Promise<PipelineResult>;
-
-/** Typed processing error carrying canonical v2 WebSocket/DynamoDB error codes. */
-export class ProcessingError extends Error {
-  readonly code: ProcessingErrorCode;
-  readonly stage: string;
-
-  constructor(
-    code: ProcessingErrorCode,
-    message: string,
-    stage = 'pipeline',
-    options?: ErrorOptions
-  ) {
-    super(message, options);
-    this.name = 'ProcessingError';
-    this.code = code;
-    this.stage = stage;
-    Object.setPrototypeOf(this, new.target.prototype);
-  }
+  smileRatio?: number;
+  faces: Face[];
 }
 
 export interface PhotoSessionRecord {
@@ -82,6 +59,8 @@ export interface PhotoSessionRecord {
   frameId?: string;
   /** Number of raw shots received so far (atomic counter, finalize at SHOT_COUNT). */
   shotsReceived?: number;
+  analysis?: FaceAnalysis;
+  verdict?: Verdict;
   error?: string;
   createdAt?: number;
   updatedAt?: number;
@@ -114,4 +93,45 @@ export interface SlotInput {
   backgroundBuffer: Buffer;
   /** Transparent background-removed cutout for this slot. */
   cutoutBuffer: Buffer;
+}
+
+/** Output of Sharp EXIF auto-orientation and landmark coordinate alignment. */
+export interface NormalizedPhotoResult {
+  /** Image buffer oriented upright (original buffer when no EXIF transform is needed, lossless PNG otherwise). */
+  buffer: Buffer;
+  /** Width in pixels after EXIF auto-orientation. */
+  width: number;
+  /** Height in pixels after EXIF auto-orientation. */
+  height: number;
+  /** Detected input format from Sharp metadata (e.g. 'jpeg', 'png', 'webp'). */
+  inputFormat: string;
+  /** Original EXIF orientation tag (1..8) if present on the raw image. */
+  orientation?: number;
+  /** Deep-cloned faces scaled to match the normalized (width, height) pixel space. */
+  faces: Face[];
+  /** True when analysis dimensions differed from normalized dimensions. */
+  landmarksScaled: boolean;
+  /** Horizontal scale factor applied to landmarks (1 when dimensions match). */
+  scaleX: number;
+  /** Vertical scale factor applied to landmarks (1 when dimensions match). */
+  scaleY: number;
+}
+
+/** Typed processing error carrying canonical v2 WebSocket error codes. */
+export class ProcessingError extends Error {
+  readonly code: ProcessingErrorCode;
+  readonly stage: string;
+
+  constructor(
+    code: ProcessingErrorCode,
+    message: string,
+    stage = 'handler',
+    options?: ErrorOptions
+  ) {
+    super(message, options);
+    this.name = 'ProcessingError';
+    this.code = code;
+    this.stage = stage;
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
 }
