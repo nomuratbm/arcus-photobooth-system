@@ -149,6 +149,27 @@ describe('applyHats', () => {
     expect(b).toBeLessThan(80);
   });
 
+  it('auto-orients EXIF-rotated photos before placing hats', async () => {
+    // Stored 1600x1200 with EXIF orientation 6 -> displays (and is analysed) as 1200x1600.
+    const stored = await sharp({
+      create: { width: 1600, height: 1200, channels: 3, background: { r: 20, g: 60, b: 140 } },
+    })
+      .jpeg()
+      .withMetadata({ orientation: 6 })
+      .toBuffer();
+    const hat = await createTestHat();
+    const face = makeFace({ x: 550, y: 600 }, { x: 650, y: 600 }, 200);
+
+    const out = await applyHats(stored, [face], hat);
+    const meta = await sharp(out).metadata();
+    expect(meta.width).toBe(1200);
+    expect(meta.height).toBe(1600);
+    const [r, g, b] = await pixelAt(out, 600, 485);
+    expect(g).toBeGreaterThan(200);
+    expect(r).toBeLessThan(60);
+    expect(b).toBeLessThan(60);
+  });
+
   it('skips unusable faces and returns the original buffer when no face gets a hat', async () => {
     const photo = await createBasePhoto();
     const hat = await createTestHat();
