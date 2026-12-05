@@ -194,12 +194,18 @@ const HTML_PAGE = `<!doctype html>
     .masthead-right {
       display: flex;
       align-items: center;
-      gap: 18px;
+      gap: 10px;
       padding-bottom: 14px;
     }
-    .masthead-meta {
+    .display-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       font-family: var(--font-mono);
-      font-size: 11.5px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
       color: var(--ink-muted);
     }
     .theme-Cluster {
@@ -211,14 +217,17 @@ const HTML_PAGE = `<!doctype html>
     }
     .theme-btn {
       appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       border: none;
       border-right: 1px solid var(--rule);
       background: transparent;
       color: var(--ink-muted);
       font-family: var(--font-sans);
-      font-size: 11.5px;
+      font-size: 12px;
       font-weight: 600;
-      padding: 5px 10px;
+      padding: 6px 11px;
       cursor: pointer;
       transition: background-color 160ms ease-out, color 160ms ease-out;
     }
@@ -231,6 +240,13 @@ const HTML_PAGE = `<!doctype html>
     .theme-btn.active {
       background-color: var(--ink);
       color: var(--bg);
+    }
+    .theme-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 1px;
+      border: 1px solid rgba(128, 128, 128, 0.45);
+      flex-shrink: 0;
     }
 
     /* Asymmetric Split Workbench (Left Rail + Inspection Floor) */
@@ -774,11 +790,20 @@ const HTML_PAGE = `<!doctype html>
       </nav>
 
       <div class="masthead-right">
-        <div class="masthead-meta" id="assetStatus">Loading assets…</div>
-        <div class="theme-Cluster" role="group" aria-label="Color theme">
-          <button class="theme-btn active" data-theme-choice="paper">Paper</button>
-          <button class="theme-btn" data-theme-choice="pine">Dark Pine</button>
-          <button class="theme-btn" data-theme-choice="snow">Snowy Night</button>
+        <span class="display-label">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 7l5 5"/><path d="M12 12l5 5"/></svg>
+          Change display
+        </span>
+        <div class="theme-Cluster" role="group" aria-label="Change display theme">
+          <button class="theme-btn active" data-theme-choice="paper">
+            <span class="theme-swatch" style="background:#F7F3EB;"></span>Paper
+          </button>
+          <button class="theme-btn" data-theme-choice="pine">
+            <span class="theme-swatch" style="background:#0C1D15;"></span>Dark Pine
+          </button>
+          <button class="theme-btn" data-theme-choice="snow">
+            <span class="theme-swatch" style="background:#0F1722;"></span>Snowy Night
+          </button>
         </div>
       </div>
     </div>
@@ -1749,9 +1774,6 @@ const HTML_PAGE = `<!doctype html>
     document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
       btn.addEventListener('click', () => applyTheme(btn.getAttribute('data-theme-choice')));
     });
-
-    const info = await fetch('/api/status').then((r) => r.json());
-    document.getElementById('assetStatus').textContent = info.sourceNote;
 
     renderFaceChips();
     requestAnimationFrame(renderLive);
