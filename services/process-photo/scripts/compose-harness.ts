@@ -225,17 +225,11 @@ export async function buildDefaultShowcaseCases(): Promise<HarnessCase[]> {
   const sampleAnalysis = JSON.parse(readFileSync(sampleJsonPath, 'utf8')) as AnalysisFile;
   const sampleFaces = sampleAnalysis.faces ?? [];
 
-  // Synthetic 1200x1600 studio cards for tilted, yawed, group, and top-edge cases
-  const makeStudioCard = async (innerSvg: string, bgA = '#1c2b3a', bgB = '#2d4659') => {
+  // Solid matte studio paper backdrops for synthetic pose cards
+  const makeStudioCard = async (innerSvg: string, bg = '#E6DFD1') => {
     const svg = `
       <svg width="1200" height="1600" viewBox="0 0 1200 1600" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="${bgA}" />
-            <stop offset="100%" stop-color="${bgB}" />
-          </linearGradient>
-        </defs>
-        <rect width="1200" height="1600" fill="url(#g)" />
+        <rect width="1200" height="1600" fill="${bg}" />
         ${innerSvg}
       </svg>
     `;
@@ -244,16 +238,16 @@ export async function buildDefaultShowcaseCases(): Promise<HarnessCase[]> {
 
   const tiltLeft = makeIllustratedFace(370, 720, 105, -20, -0.22);
   const tiltRight = makeIllustratedFace(830, 740, 105, 22, 0.24);
-  const tiltedCard = await makeStudioCard(`${tiltLeft.svg}${tiltRight.svg}`);
+  const tiltedCard = await makeStudioCard(`${tiltLeft.svg}${tiltRight.svg}`, '#E6DFD1');
 
   const g1 = makeIllustratedFace(300, 830, 82, -6, 0);
   const g2 = makeIllustratedFace(600, 720, 96, 4, 0);
   const g3 = makeIllustratedFace(900, 860, 68, 9, -0.1);
-  const groupCard = await makeStudioCard(`${g1.svg}${g2.svg}${g3.svg}`, '#251e38', '#3d315b');
+  const groupCard = await makeStudioCard(`${g1.svg}${g2.svg}${g3.svg}`, '#DCE3DC');
 
   const edgeTop = makeIllustratedFace(600, 250, 125, 0, 0);
   const lowerFriend = makeIllustratedFace(600, 930, 110, -8, 0.15);
-  const edgeCard = await makeStudioCard(`${edgeTop.svg}${lowerFriend.svg}`, '#1e352f', '#2d5247');
+  const edgeCard = await makeStudioCard(`${edgeTop.svg}${lowerFriend.svg}`, '#E8DED8');
 
   return [
     {
@@ -386,8 +380,9 @@ export async function renderContactSheet(
 
   const headerSvg = `
     <svg width="${sheetW}" height="${headerH}" xmlns="http://www.w3.org/2000/svg">
-      <text x="${pad}" y="52" fill="#f7f2e8" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="30">
-        ARCUS X-Mas · Hat &amp; Frame Contact Sheet (${items.length} renders)
+      <line x1="${pad}" y1="${headerH - 8}" x2="${sheetW - pad}" y2="${headerH - 8}" stroke="#D8D0C1" stroke-width="1" />
+      <text x="${pad}" y="48" fill="#172B22" font-family="Georgia, 'Times New Roman', serif" font-weight="bold" font-size="28" letter-spacing="-0.4">
+        ARCUS X-Mas Edition — Hat &amp; Frame Proof Sheet (${items.length} renders)
       </text>
     </svg>
   `;
@@ -403,23 +398,23 @@ export async function renderContactSheet(
     const thumb = await sharp(item.jpeg).resize(thumbW, thumbH, { fit: 'cover' }).png().toBuffer();
     composites.push({ input: thumb, left: x, top: y });
 
-    const badgeFill = item.verdict === 'nice' ? '#1b6b3a' : '#8f1d24';
+    const badgeFill = item.verdict === 'nice' ? '#172B22' : '#9E2A2B';
     const captionSvg = `
       <svg width="${thumbW}" height="${captionH}" xmlns="http://www.w3.org/2000/svg">
-        <rect width="${thumbW}" height="${captionH}" rx="8" fill="#182028" />
-        <text x="14" y="28" fill="#f0f4f8" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="16">
+        <rect x="0.5" y="0.5" width="${thumbW - 1}" height="${captionH - 1}" fill="#EFE9DC" stroke="#D8D0C1" stroke-width="1" />
+        <text x="14" y="27" fill="#172B22" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="600" font-size="15">
           ${escapeXml(item.label)}
         </text>
-        <text x="14" y="52" fill="#9fb0c0" font-family="Helvetica, Arial, sans-serif" font-size="14">
-          Faces: ${item.faceCount}
+        <text x="14" y="49" fill="#4F6158" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13">
+          Detected faces: ${item.faceCount}
         </text>
-        <rect x="${thumbW - 108}" y="18" width="94" height="32" rx="16" fill="${badgeFill}" />
-        <text x="${thumbW - 61}" y="39" text-anchor="middle" fill="#ffffff" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13">
+        <rect x="${thumbW - 104}" y="19" width="90" height="28" rx="2" fill="${badgeFill}" />
+        <text x="${thumbW - 59}" y="37" text-anchor="middle" fill="#F7F3EB" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="bold" font-size="11" letter-spacing="1">
           ${item.verdict.toUpperCase()}
         </text>
       </svg>
     `;
-    composites.push({ input: Buffer.from(captionSvg), left: x, top: y + thumbH + 6 });
+    composites.push({ input: Buffer.from(captionSvg), left: x, top: y + thumbH + 8 });
   }
 
   return sharp({
@@ -427,7 +422,7 @@ export async function renderContactSheet(
       width: sheetW,
       height: sheetH,
       channels: 3,
-      background: { r: 15, g: 20, b: 26 },
+      background: { r: 247, g: 243, b: 235 },
     },
   })
     .composite(composites)
