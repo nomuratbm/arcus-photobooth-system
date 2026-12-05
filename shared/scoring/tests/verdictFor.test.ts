@@ -71,7 +71,9 @@ describe('verdictFor', () => {
   it('1–3. returns nice at or above threshold and naughty below threshold', () => {
     const t = SMILE_THRESHOLD;
     expect(verdictFor(t + 0.25)).toBe('nice');
+    expect(verdictFor(t + Number.EPSILON)).toBe('nice');
     expect(verdictFor(t)).toBe('nice');
+    expect(verdictFor(t - Number.EPSILON)).toBe('naughty');
     expect(verdictFor(t - 1e-6)).toBe('naughty');
   });
 
@@ -89,6 +91,7 @@ describe('verdictFor', () => {
       Number.NaN,
       Number.POSITIVE_INFINITY,
       Number.NEGATIVE_INFINITY,
+      -Number.MIN_VALUE,
       -1e-9,
       -0.01,
       -5,
@@ -103,13 +106,21 @@ describe('verdictFor', () => {
     }
   });
 
-  it('10. is deterministic for identical inputs', () => {
+  it('10. is deterministic and leaves caller config objects and SCORING_CONFIG unchanged', () => {
+    const customConfig: ScoringConfig = { smileThreshold: 0.85 };
+    const configSnapshot = structuredClone(customConfig);
+
+    expect(verdictFor(0.8, customConfig)).toBe('naughty');
+    expect(verdictFor(0.85, customConfig)).toBe('nice');
+    expect(customConfig).toEqual(configSnapshot);
+
     const inputs = [0, 0.5, SMILE_THRESHOLD, 1.1, Number.NaN, null, -0.2];
     const first = inputs.map((r) => verdictFor(r));
     const second = inputs.map((r) => verdictFor(r));
     const third = inputs.map((r) => verdictFor(r));
     expect(second).toEqual(first);
     expect(third).toEqual(first);
+    expect(verdictFor(SMILE_THRESHOLD)).toBe('nice');
   });
 });
 
