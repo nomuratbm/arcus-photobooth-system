@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { Fraunces, Outfit } from "next/font/google";
+import { Mountains_of_Christmas, Outfit } from "next/font/google";
 import "./globals.css";
 
-const display = Fraunces({
+const display = Mountains_of_Christmas({
   subsets: ["latin"],
-  weight: ["500", "700"],
-  variable: "--font-fraunces",
+  weight: ["400", "700"],
+  variable: "--font-christmas",
   display: "swap",
 });
 
@@ -17,8 +17,8 @@ const body = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "ARCUS Photobooth",
-  description: "Take a photo and pick it up as a framed print.",
+  title: "Naughty or Nice Photobooth",
+  description: "Take a photo and find out if you are on the Nice or Naughty list.",
 };
 
 export default function RootLayout({

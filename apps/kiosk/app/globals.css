@@ -1,19 +1,26 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #1a1612;
-  --color-paper: #f4efe6;
-  --color-amber: #e7a23a;
-  --font-display: var(--font-fraunces), Georgia, serif;
+  --color-ink: #0b2a1c;
+  --color-paper: #fff8ee;
+  --color-amber: #f2c14e;
+  --color-berry: #c0272d;
+  --color-nice: #2e9e5b;
+  --color-naughty: #c0272d;
+  --font-display: var(--font-christmas), Georgia, serif;
   --font-sans: var(--font-outfit), "Segoe UI", sans-serif;
 }
 
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--color-ink);
+  background: radial-gradient(circle at top, #14452d 0%, var(--color-ink) 70%);
+  background-attachment: fixed;
   color: var(--color-paper);
   font-family: var(--font-sans);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 .print-card {
