@@ -11,6 +11,7 @@
     "index.ts",
     "types.ts",
     "computeSmileRatio.ts",
+    "turnedFace.ts",
     "aggregateRatio.ts"
   ],
   "exclude": [
