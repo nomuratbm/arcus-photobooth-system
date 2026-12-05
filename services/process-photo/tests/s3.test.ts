@@ -1,13 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
+  isValidPhotoId,
+  buildRawPhotoKey,
   parseRawPhotoKey,
   buildFinalPhotoKey,
   buildCutoutKey,
   readPhotoFromS3,
+  readRawPhotoFromS3,
   writeFinalPhotoToS3,
   resetS3Client,
 } from '../src/s3.js';
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { ProcessingError } from '../src/types.js';
+
+const VALID_PHOTO_ID = 'a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d';
 
 vi.mock('@aws-sdk/client-s3', async () => {
   const actual = await vi.importActual<any>('@aws-sdk/client-s3');
@@ -100,5 +106,139 @@ describe('S3 Read & Write Operations', () => {
         CacheControl: 'public, max-age=86400',
       })
     );
+  });
+});
+
+describe('v2 Raw Photo S3 Key & Retrieval (raw/{photoId}.jpg)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetS3Client();
+  });
+
+  it('validates lowercase UUID v4 photoIds and constructs raw/{photoId}.jpg keys', () => {
+    expect(isValidPhotoId(VALID_PHOTO_ID)).toBe(true);
+    expect(buildRawPhotoKey(VALID_PHOTO_ID)).toBe(`raw/${VALID_PHOTO_ID}.jpg`);
+
+    for (const badId of [
+      '',
+      VALID_PHOTO_ID.toUpperCase(),
+      '00000000-0000-0000-0000-000000000000',
+      'a1b2c3d4-e5f6-1a1b-8c2d-3e4f5a6b7c8d',
+      'a1b2c3d4-e5f6-4a1b-0c2d-3e4f5a6b7c8d',
+      `../${VALID_PHOTO_ID}`,
+      `raw/${VALID_PHOTO_ID}`,
+      'not-a-uuid',
+    ]) {
+      expect(isValidPhotoId(badId)).toBe(false);
+      expect(() => buildRawPhotoKey(badId)).toThrow(ProcessingError);
+    }
+  });
+
+  it('downloads raw/{photoId}.jpg via readRawPhotoFromS3 using existing S3Client singleton', async () => {
+    const mockBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+    const mockSend = vi.fn().mockResolvedValue({
+      Body: {
+        transformToByteArray: vi.fn().mockResolvedValue(mockBytes),
+      },
+    });
+    (S3Client as any).mockImplementation(() => ({ send: mockSend }));
+
+    const buf = await readRawPhotoFromS3('arcus-bucket', VALID_PHOTO_ID);
+    await readRawPhotoFromS3('arcus-bucket', VALID_PHOTO_ID);
+
+    expect(Buffer.compare(buf, Buffer.from(mockBytes))).toBe(0);
+    expect(S3Client).toHaveBeenCalledTimes(1);
+    expect(mockSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        Bucket: 'arcus-bucket',
+        Key: `raw/${VALID_PHOTO_ID}.jpg`,
+      })
+    );
+  });
+
+  it('rejects missing S3 objects (NoSuchKey / 404) and wraps generic S3 failures with context', async () => {
+    const noSuchKeyErr = Object.assign(new Error('The specified key does not exist.'), {
+      name: 'NoSuchKey',
+      $metadata: { httpStatusCode: 404 },
+    });
+    const http404Err = Object.assign(new Error('Not Found'), {
+      name: 'UnknownError',
+      $metadata: { httpStatusCode: 404 },
+    });
+    const accessDeniedErr = Object.assign(new Error('Access Denied'), {
+      name: 'AccessDenied',
+      $metadata: { httpStatusCode: 403 },
+    });
+    const mockSend = vi
+      .fn()
+      .mockRejectedValueOnce(noSuchKeyErr)
+      .mockRejectedValueOnce(http404Err)
+      .mockRejectedValueOnce(accessDeniedErr);
+    (S3Client as any).mockImplementation(() => ({ send: mockSend }));
+
+    await expect(readRawPhotoFromS3('arcus-bucket', VALID_PHOTO_ID)).rejects.toMatchObject({
+      name: 'ProcessingError',
+      code: 'INTERNAL',
+      stage: 's3-download',
+      message: expect.stringContaining(`s3://arcus-bucket/raw/${VALID_PHOTO_ID}.jpg`),
+    });
+
+    await expect(readRawPhotoFromS3('arcus-bucket', VALID_PHOTO_ID)).rejects.toMatchObject({
+      name: 'ProcessingError',
+      code: 'INTERNAL',
+      stage: 's3-download',
+      message: expect.stringContaining('NoSuchKey'),
+    });
+
+    await expect(readRawPhotoFromS3('arcus-bucket', VALID_PHOTO_ID)).rejects.toMatchObject({
+      name: 'ProcessingError',
+      code: 'INTERNAL',
+      stage: 's3-download',
+      message: expect.stringContaining('Access Denied'),
+    });
+  });
+
+  it('rejects empty S3 response bodies and 0-byte objects', async () => {
+    const mockSend = vi
+      .fn()
+      .mockResolvedValueOnce({ Body: undefined })
+      .mockResolvedValueOnce({
+        Body: {
+          transformToByteArray: vi.fn().mockResolvedValue(new Uint8Array(0)),
+        },
+      });
+    (S3Client as any).mockImplementation(() => ({ send: mockSend }));
+
+    await expect(readRawPhotoFromS3('arcus-bucket', VALID_PHOTO_ID)).rejects.toMatchObject({
+      name: 'ProcessingError',
+      code: 'INTERNAL',
+      stage: 's3-download',
+      message: expect.stringContaining('empty body'),
+    });
+
+    await expect(readRawPhotoFromS3('arcus-bucket', VALID_PHOTO_ID)).rejects.toMatchObject({
+      name: 'ProcessingError',
+      code: 'INTERNAL',
+      stage: 's3-download',
+      message: expect.stringContaining('empty (0 bytes)'),
+    });
+  });
+
+  it('rejects empty bucket or key before calling S3', async () => {
+    const mockSend = vi.fn();
+    (S3Client as any).mockImplementation(() => ({ send: mockSend }));
+
+    await expect(readRawPhotoFromS3('', VALID_PHOTO_ID)).rejects.toMatchObject({
+      name: 'ProcessingError',
+      code: 'INTERNAL',
+      stage: 's3-download',
+    });
+    await expect(readPhotoFromS3('arcus-bucket', '  ')).rejects.toMatchObject({
+      name: 'ProcessingError',
+      code: 'INTERNAL',
+      stage: 's3-download',
+    });
+
+    expect(mockSend).not.toHaveBeenCalled();
   });
 });
