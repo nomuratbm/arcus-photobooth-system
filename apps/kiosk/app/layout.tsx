@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Mountains_of_Christmas, Outfit } from "next/font/google";
+import { IdleReset } from "@/components/idle-reset";
 import { KioskGuard } from "@/components/kiosk-guard";
 import "./globals.css";
 
@@ -38,6 +39,7 @@ export default function RootLayout({
     <html lang="en" className={`${display.variable} ${body.variable}`}>
       <body>
         <KioskGuard />
+        <IdleReset />
         {children}
       </body>
     </html>
