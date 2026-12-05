@@ -18,6 +18,8 @@ import {
   type PipelineResult,
   type PipelineRunner,
 } from './types.js';
+import { getConfig } from './config.js';
+import { saveFinalJpegToS3 } from './s3.js';
 
 /** Matches the JPEG quality setting in `src/compose/index.ts` and `src/composite.ts`. */
 export const DEFAULT_JPEG_QUALITY = 90;
@@ -39,12 +41,19 @@ export type EncodeJpegFn = (
   buffer: Buffer,
   quality?: number
 ) => Promise<EncodedJpegResult>;
+export type WriteFinalPhotoFn = (
+  bucket: string,
+  photoId: string,
+  jpegBuffer: Buffer,
+  verdict: Verdict
+) => Promise<string>;
 
 export interface PipelineDependencies {
   loadAssets?: LoadAssetsFn;
   applyHats?: ApplyHatsFn;
   applyFrame?: ApplyFrameFn;
   encodeJpeg?: EncodeJpegFn;
+  writeFinalPhoto?: WriteFinalPhotoFn;
   jpegQuality?: number;
 }
 
@@ -188,6 +197,10 @@ export function createPipeline(deps: PipelineDependencies = {}): PipelineRunner 
   const runApplyHats = deps.applyHats ?? composeApplyHats;
   const runApplyFrame = deps.applyFrame ?? composeApplyFrame;
   const runEncodeJpeg = deps.encodeJpeg ?? encodeFinalJpeg;
+  const runWriteFinalPhoto =
+    deps.writeFinalPhoto ??
+    ((bucket: string, photoId: string, jpegBuffer: Buffer, verdict: Verdict) =>
+      saveFinalJpegToS3({ bucket, photoId, jpegBuffer, verdict }));
   const defaultQuality = deps.jpegQuality ?? DEFAULT_JPEG_QUALITY;
 
   return async function runPipeline(input: PipelineInput): Promise<PipelineResult> {
@@ -259,7 +272,28 @@ export function createPipeline(deps: PipelineDependencies = {}): PipelineRunner 
       );
     }
 
+    // 5. Upload final/{photoId}.jpg with verdict metadata when photoId is provided
+    let finalKey: string | undefined;
+    let uploadMs = 0;
+    if (input.photoId !== undefined) {
+      const uploadStart = performance.now();
+      const targetBucket =
+        input.bucket !== undefined ? input.bucket : getConfig().bucketName;
+      try {
+        finalKey = await runWriteFinalPhoto(
+          targetBucket,
+          input.photoId,
+          encoded.jpegBuffer,
+          input.verdict
+        );
+      } catch (error: unknown) {
+        throw wrapStageError(error, 's3-upload');
+      }
+      uploadMs = Math.max(0, performance.now() - uploadStart);
+    }
+
     return {
+      finalKey,
       jpegBuffer: encoded.jpegBuffer,
       verdict: input.verdict,
       width: encoded.width,
@@ -270,6 +304,7 @@ export function createPipeline(deps: PipelineDependencies = {}): PipelineRunner 
         hatsMs,
         frameMs,
         encodeMs: encoded.encodeMs,
+        uploadMs,
         totalMs: Math.max(0, performance.now() - totalStart),
       },
     };

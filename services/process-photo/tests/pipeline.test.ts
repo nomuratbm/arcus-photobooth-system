@@ -400,4 +400,62 @@ describe('pipeline orchestration', () => {
       stage: 'encode',
     });
   });
+
+  it('uploads the final encoded JPEG with verdict metadata and propagates upload failures', async () => {
+    const sampleBuffer = fs.readFileSync(GUEST_SAMPLE_PATH);
+    const assets = await createTestAssets();
+    const faces = [makeFace()];
+    const photoId = 'a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d';
+
+    const uploadedCalls: Array<{ bucket: string; photoId: string; bytes: Buffer; verdict: Verdict }> = [];
+    const runWithUpload = createPipeline({
+      applyHats: vi.fn(async (img: Buffer) => img),
+      applyFrame: vi.fn(async (img: Buffer) => img),
+      writeFinalPhoto: async (bucket, id, jpegBuffer, verdict) => {
+        uploadedCalls.push({ bucket, photoId: id, bytes: jpegBuffer, verdict });
+        return `final/${id}.jpg`;
+      },
+    });
+
+    const result = await runWithUpload({
+      image: sampleBuffer,
+      faces,
+      verdict: 'naughty',
+      photoId,
+      bucket: 'arcus-bucket',
+      assets,
+    });
+
+    expect(result.finalKey).toBe(`final/${photoId}.jpg`);
+    expect(result.timings.uploadMs).toBeGreaterThanOrEqual(0);
+    expect(uploadedCalls).toHaveLength(1);
+    expect(uploadedCalls[0].bucket).toBe('arcus-bucket');
+    expect(uploadedCalls[0].photoId).toBe(photoId);
+    expect(uploadedCalls[0].verdict).toBe('naughty');
+    expect(uploadedCalls[0].bytes).toBe(result.jpegBuffer);
+    expect((await sharp(uploadedCalls[0].bytes).metadata()).format).toBe('jpeg');
+
+    const failingUpload = createPipeline({
+      applyHats: vi.fn(async (img: Buffer) => img),
+      applyFrame: vi.fn(async (img: Buffer) => img),
+      writeFinalPhoto: vi.fn().mockRejectedValue(
+        new ProcessingError('INTERNAL', 'S3 PutObject failed', 's3-upload')
+      ),
+    });
+
+    await expect(
+      failingUpload({
+        image: sampleBuffer,
+        faces,
+        verdict: 'nice',
+        photoId,
+        bucket: 'arcus-bucket',
+        assets,
+      })
+    ).rejects.toMatchObject({
+      name: 'ProcessingError',
+      code: 'INTERNAL',
+      stage: 's3-upload',
+    });
+  });
 });

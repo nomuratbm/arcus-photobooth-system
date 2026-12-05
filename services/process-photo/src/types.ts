@@ -1,3 +1,5 @@
+import type { ComposeAssets, Verdict } from './compose/index.js';
+
 export type PhotoStatus = 'connected' | 'processing' | 'done' | 'error';
 
 export type ProcessingErrorCode =
@@ -6,7 +8,54 @@ export type ProcessingErrorCode =
   | 'ASSET_MISSING'
   | 'INTERNAL';
 
-export type Verdict = 'nice' | 'naughty';
+export type { Verdict };
+
+export interface EncodedJpegResult {
+  jpegBuffer: Buffer;
+  width: number;
+  height: number;
+  encodeMs: number;
+}
+
+export interface PipelineInput {
+  /** Auto-oriented photo buffer in the coordinate space of `faces`. */
+  image: Buffer;
+  /** Detected faces whose coordinates match `image`. */
+  faces: readonly Face[];
+  /** Classification verdict selecting the overlay frame and S3 metadata. */
+  verdict: Verdict;
+  /** Optional lowercase UUID v4 photoId; when set, uploads `final/{photoId}.jpg` to S3. */
+  photoId?: string;
+  /** Pre-loaded compose assets; when omitted, `bucket` (and optional `eventId`) are used. */
+  assets?: ComposeAssets;
+  /** S3 bucket for loading compose assets and/or uploading `final/{photoId}.jpg`. */
+  bucket?: string;
+  /** Event identifier for frame asset lookup (defaults to `'default'`). */
+  eventId?: string;
+  /** JPEG output quality (1..100, default 90). */
+  jpegQuality?: number;
+}
+
+export interface PipelineTimings {
+  assetsMs: number;
+  hatsMs: number;
+  frameMs: number;
+  encodeMs: number;
+  uploadMs?: number;
+  totalMs: number;
+}
+
+export interface PipelineResult {
+  finalKey?: string;
+  jpegBuffer: Buffer;
+  verdict: Verdict;
+  width: number;
+  height: number;
+  outputBytes: number;
+  timings: PipelineTimings;
+}
+
+export type PipelineRunner = (input: PipelineInput) => Promise<PipelineResult>;
 
 /** 2D pixel coordinate with origin (0, 0) at top-left (+x right, +y down). */
 export interface Point {

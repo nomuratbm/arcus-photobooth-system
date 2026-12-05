@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
+  FINAL_CACHE_CONTROL,
   isValidPhotoId,
   buildRawPhotoKey,
   parseRawPhotoKey,
@@ -7,11 +8,12 @@ import {
   buildCutoutKey,
   readPhotoFromS3,
   readRawPhotoFromS3,
+  saveFinalJpegToS3,
   writeFinalPhotoToS3,
   resetS3Client,
 } from '../src/s3.js';
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { ProcessingError } from '../src/types.js';
+import { ProcessingError, type Verdict } from '../src/types.js';
 
 const VALID_PHOTO_ID = 'a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d';
 
@@ -240,5 +242,153 @@ describe('v2 Raw Photo S3 Key & Retrieval (raw/{photoId}.jpg)', () => {
     });
 
     expect(mockSend).not.toHaveBeenCalled();
+  });
+});
+
+describe('v2 Final JPEG Upload with Verdict Metadata (final/{photoId}.jpg)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetS3Client();
+  });
+
+  it('A, B & D. uploads final JPEG to final/{photoId}.jpg with ContentType, CacheControl, and verdict Metadata', async () => {
+    const mockSend = vi.fn().mockResolvedValue({});
+    (S3Client as any).mockImplementation(() => ({ send: mockSend }));
+
+    const jpegBody = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+
+    for (const verdict of ['nice', 'naughty'] as const) {
+      const key = await saveFinalJpegToS3({
+        bucket: 'arcus-bucket',
+        photoId: VALID_PHOTO_ID,
+        jpegBuffer: jpegBody,
+        verdict,
+      });
+
+      expect(key).toBe(`final/${VALID_PHOTO_ID}.jpg`);
+      expect(key.endsWith('.jpg')).toBe(true);
+      expect(mockSend).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          Bucket: 'arcus-bucket',
+          Key: `final/${VALID_PHOTO_ID}.jpg`,
+          Body: jpegBody,
+          ContentType: 'image/jpeg',
+          CacheControl: FINAL_CACHE_CONTROL,
+          Metadata: { verdict },
+        })
+      );
+    }
+
+    expect(FINAL_CACHE_CONTROL).toBe('public, max-age=86400');
+
+    // 4-arg writeFinalPhotoToS3 delegates to the same v2 upload contract
+    const viaWrite = await writeFinalPhotoToS3(
+      'arcus-bucket',
+      VALID_PHOTO_ID,
+      jpegBody,
+      'nice'
+    );
+    expect(viaWrite).toBe(`final/${VALID_PHOTO_ID}.jpg`);
+  });
+
+  it('C. targets the exact same deterministic key on repeated retries (idempotent overwrite)', async () => {
+    const mockSend = vi.fn().mockResolvedValue({});
+    (S3Client as any).mockImplementation(() => ({ send: mockSend }));
+
+    const jpeg1 = Buffer.from([0xff, 0xd8, 0x01]);
+    const jpeg2 = Buffer.from([0xff, 0xd8, 0x02]);
+
+    const key1 = await saveFinalJpegToS3({
+      bucket: 'arcus-bucket',
+      photoId: VALID_PHOTO_ID,
+      jpegBuffer: jpeg1,
+      verdict: 'nice',
+    });
+    const key2 = await saveFinalJpegToS3({
+      bucket: 'arcus-bucket',
+      photoId: VALID_PHOTO_ID,
+      jpegBuffer: jpeg2,
+      verdict: 'nice',
+    });
+
+    expect(key1).toBe(`final/${VALID_PHOTO_ID}.jpg`);
+    expect(key2).toBe(key1);
+    expect(mockSend).toHaveBeenCalledTimes(2);
+    expect(mockSend.mock.calls[0][0].Key).toBe(`final/${VALID_PHOTO_ID}.jpg`);
+    expect(mockSend.mock.calls[1][0].Key).toBe(`final/${VALID_PHOTO_ID}.jpg`);
+  });
+
+  it('E. rejects missing/invalid bucket, photoId, JPEG buffer, or verdict before calling S3', async () => {
+    const mockSend = vi.fn();
+    (S3Client as any).mockImplementation(() => ({ send: mockSend }));
+
+    const validJpeg = Buffer.from([0xff, 0xd8, 0xff]);
+
+    await expect(
+      saveFinalJpegToS3({ bucket: '', photoId: VALID_PHOTO_ID, jpegBuffer: validJpeg, verdict: 'nice' })
+    ).rejects.toMatchObject({ code: 'INTERNAL', stage: 's3-upload' });
+
+    for (const badId of ['', 'not-a-uuid', `../${VALID_PHOTO_ID}`, VALID_PHOTO_ID.toUpperCase()]) {
+      await expect(
+        saveFinalJpegToS3({ bucket: 'arcus-bucket', photoId: badId, jpegBuffer: validJpeg, verdict: 'nice' })
+      ).rejects.toMatchObject({ code: 'INVALID_ANALYSIS', stage: 's3-upload' });
+    }
+
+    await expect(
+      saveFinalJpegToS3({ bucket: 'arcus-bucket', photoId: VALID_PHOTO_ID, jpegBuffer: Buffer.alloc(0), verdict: 'nice' })
+    ).rejects.toMatchObject({ code: 'INTERNAL', stage: 's3-upload' });
+
+    await expect(
+      saveFinalJpegToS3({
+        bucket: 'arcus-bucket',
+        photoId: VALID_PHOTO_ID,
+        jpegBuffer: null as unknown as Buffer,
+        verdict: 'nice',
+      })
+    ).rejects.toMatchObject({ code: 'INTERNAL', stage: 's3-upload' });
+
+    for (const badVerdict of [undefined, '', 'maybe']) {
+      await expect(
+        saveFinalJpegToS3({
+          bucket: 'arcus-bucket',
+          photoId: VALID_PHOTO_ID,
+          jpegBuffer: validJpeg,
+          verdict: badVerdict as Verdict,
+        })
+      ).rejects.toMatchObject({ code: 'INVALID_ANALYSIS', stage: 's3-upload' });
+    }
+
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it('F. propagates S3 permission, network, and generic upload failures with context', async () => {
+    const accessDenied = Object.assign(new Error('Access Denied'), { name: 'AccessDenied' });
+    const networkErr = Object.assign(new Error('ECONNRESET'), { name: 'NetworkingError' });
+    const genericErr = new Error('Internal S3 error');
+
+    const mockSend = vi
+      .fn()
+      .mockRejectedValueOnce(accessDenied)
+      .mockRejectedValueOnce(networkErr)
+      .mockRejectedValueOnce(genericErr);
+    (S3Client as any).mockImplementation(() => ({ send: mockSend }));
+
+    const jpegBody = Buffer.from([0xff, 0xd8, 0xff]);
+
+    for (const expectedText of ['Access Denied', 'ECONNRESET', 'Internal S3 error']) {
+      await expect(
+        saveFinalJpegToS3({
+          bucket: 'arcus-bucket',
+          photoId: VALID_PHOTO_ID,
+          jpegBuffer: jpegBody,
+          verdict: 'naughty',
+        })
+      ).rejects.toMatchObject({
+        name: 'ProcessingError',
+        code: 'INTERNAL',
+        stage: 's3-upload',
+        message: expect.stringContaining(expectedText),
+      });
+    }
   });
 });

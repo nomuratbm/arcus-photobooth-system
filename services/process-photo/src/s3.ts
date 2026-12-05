@@ -1,5 +1,8 @@
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { ProcessingError } from './types.js';
+import { ProcessingError, type Verdict } from './types.js';
+
+/** Matches the 24-hour public cache policy already established in `writeFinalPhotoToS3`. */
+export const FINAL_CACHE_CONTROL = 'public, max-age=86400';
 
 export const UUID_V4_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -92,10 +95,10 @@ export function buildCutoutKey(sessionId: string, index: number): string {
 }
 
 /**
- * Builds the final destination S3 key for a finished photobooth strip.
+ * Builds the deterministic final destination S3 key `final/{photoId}.jpg`.
  */
-export function buildFinalPhotoKey(sessionId: string): string {
-  return `final/${sessionId}.jpg`;
+export function buildFinalPhotoKey(photoId: string): string {
+  return `final/${photoId}.jpg`;
 }
 
 async function readS3BodyBytes(
@@ -239,26 +242,149 @@ export async function writeCutoutToS3(
   return key;
 }
 
+export interface SaveFinalJpegInput {
+  bucket: string;
+  photoId: string;
+  jpegBuffer: Buffer;
+  verdict: Verdict;
+}
+
 /**
- * Uploads the finished composite strip to S3 with ContentType: image/jpeg.
- * Overwrites existing key if retried.
+ * Validates inputs and uploads the final encoded JPEG to `final/{photoId}.jpg`
+ * with `ContentType: image/jpeg`, `CacheControl`, and `Metadata: { verdict }`.
+ * Deterministic key naming guarantees retries overwrite the same S3 object.
+ */
+export async function saveFinalJpegToS3({
+  bucket,
+  photoId,
+  jpegBuffer,
+  verdict,
+}: SaveFinalJpegInput): Promise<string> {
+  if (typeof bucket !== 'string' || bucket.trim().length === 0) {
+    throw new ProcessingError(
+      'INTERNAL',
+      'Cannot upload final JPEG: missing S3 bucket name.',
+      's3-upload'
+    );
+  }
+
+  if (!isValidPhotoId(photoId)) {
+    throw new ProcessingError(
+      'INVALID_ANALYSIS',
+      `Cannot upload final JPEG: invalid photoId "${String(photoId)}".`,
+      's3-upload'
+    );
+  }
+
+  if (!Buffer.isBuffer(jpegBuffer) || jpegBuffer.length === 0) {
+    throw new ProcessingError(
+      'INTERNAL',
+      `Cannot upload final JPEG: empty or invalid JPEG buffer for photoId "${photoId}".`,
+      's3-upload'
+    );
+  }
+
+  if (verdict !== 'nice' && verdict !== 'naughty') {
+    throw new ProcessingError(
+      'INVALID_ANALYSIS',
+      `Cannot upload final JPEG: invalid verdict "${String(verdict)}" for photoId "${photoId}".`,
+      's3-upload'
+    );
+  }
+
+  const client = getS3Client();
+  const key = buildFinalPhotoKey(photoId);
+
+  const command = new PutObjectCommand({
+    Bucket: bucket,
+    Key: key,
+    Body: jpegBuffer,
+    ContentType: 'image/jpeg',
+    CacheControl: FINAL_CACHE_CONTROL,
+    Metadata: {
+      verdict,
+    },
+  });
+
+  try {
+    await client.send(command);
+    return key;
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new ProcessingError(
+      'INTERNAL',
+      `Failed to upload final photo to s3://${bucket}/${key}: ${detail}`,
+      's3-upload',
+      { cause: error }
+    );
+  }
+}
+
+/**
+ * Uploads the finished photo to `final/{photoId}.jpg` with `ContentType: image/jpeg`
+ * and `CacheControl`. When `verdict` is provided (v2 flow), enforces UUID v4 `photoId`
+ * and attaches `Metadata: { verdict }`; legacy 3-argument callers remain compatible.
  */
 export async function writeFinalPhotoToS3(
   bucket: string,
-  sessionId: string,
-  imageBuffer: Buffer
+  photoId: string,
+  imageBuffer: Buffer,
+  verdict?: Verdict
 ): Promise<string> {
+  if (verdict !== undefined) {
+    return saveFinalJpegToS3({
+      bucket,
+      photoId,
+      jpegBuffer: imageBuffer,
+      verdict,
+    });
+  }
+
+  if (typeof bucket !== 'string' || bucket.trim().length === 0) {
+    throw new ProcessingError(
+      'INTERNAL',
+      'Cannot upload final photo: missing S3 bucket name.',
+      's3-upload'
+    );
+  }
+
+  if (typeof photoId !== 'string' || photoId.trim().length === 0 || photoId.includes('/') || photoId.includes('\\') || photoId.includes('..')) {
+    throw new ProcessingError(
+      'INTERNAL',
+      `Cannot upload final photo: invalid id "${String(photoId)}".`,
+      's3-upload'
+    );
+  }
+
+  if (!Buffer.isBuffer(imageBuffer) || imageBuffer.length === 0) {
+    throw new ProcessingError(
+      'INTERNAL',
+      `Cannot upload final photo: empty or invalid image buffer for "${photoId}".`,
+      's3-upload'
+    );
+  }
+
   const client = getS3Client();
-  const key = buildFinalPhotoKey(sessionId);
+  const key = buildFinalPhotoKey(photoId);
 
   const command = new PutObjectCommand({
     Bucket: bucket,
     Key: key,
     Body: imageBuffer,
     ContentType: 'image/jpeg',
-    CacheControl: 'public, max-age=86400',
+    CacheControl: FINAL_CACHE_CONTROL,
   });
 
-  await client.send(command);
-  return key;
+  try {
+    await client.send(command);
+    return key;
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new ProcessingError(
+      'INTERNAL',
+      `Failed to upload final photo to s3://${bucket}/${key}: ${detail}`,
+      's3-upload',
+      { cause: error }
+    );
+  }
 }
