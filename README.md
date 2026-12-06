@@ -77,7 +77,7 @@ arcus-photobooth-system/
 │   ├── hat-math/           # computeHatTransform
 │   └── lib/                # setStatus, notifyKiosk
 ├── assets/
-│   ├── frames/{eventId}/   # nice.png, naughty.png
+│   ├── frames/default/     # nice.png, naughty.png (the only frame set the Lambdas load)
 │   └── hats/               # santa.png
 └── docs/                   # Tech document v2
 ```
@@ -101,7 +101,7 @@ A `Face` is a plain object in the pixel coordinates of the image it was detected
 ### S3 keys
 - `raw/{photoId}.jpg`: original guest photo
 - `final/{photoId}.jpg`: finished composited photo, with the verdict (`nice` or `naughty`) as S3 object metadata
-- `assets/frames/{eventId}/nice.png`, `assets/frames/{eventId}/naughty.png`: verdict frames
+- `assets/frames/default/nice.png`, `assets/frames/default/naughty.png`: verdict frames. Frame art is not per-event; the processors always read the `default` folder.
 - `assets/hats/santa.png`: Santa hat
  
 ### Presign request

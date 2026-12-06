@@ -119,16 +119,16 @@ Presign service and E2E test runner (`services/presign`):
 - `services/presign/src/delivery-url.ts`: CloudFront delivery URL builder (`buildDeliveryUrl`) enforcing domain format and `final/{photoId}.jpg`.
 - `services/presign/package.json`, `services/presign/package-lock.json`, `services/presign/tsconfig.json`: Service manifest, `esbuild` build script (`dist/index.mjs`), lockfile, and TypeScript config.
 - `services/presign/test/handler.test.ts`, `services/presign/test/validate-analysis.test.ts`, `services/presign/test/delivery-url.test.ts`, `services/presign/test/assets.test.ts`, `services/presign/test/e2e-runner.test.ts`: Offline Vitest suites.
-- `services/presign/test/e2e-runner.mjs`, `services/presign/test/e2e-runner.d.mts`, `services/presign/test/generate-assets.mjs`, `services/presign/test/shims.d.ts`: Live E2E test runner, type declarations, and sample PNG fixture generator.
+- `services/presign/test/e2e-runner.mjs`, `services/presign/test/e2e-runner.d.mts`, `services/presign/test/shims.d.ts`: Live E2E test runner and type declarations.
 
 Development processor stub (`services/process-photo-stub`):
 
 - `services/process-photo-stub/src/index.ts`: S3-triggered development stub Lambda. Validates `BUCKET_NAME`, `TABLE_NAME`, `WS_ENDPOINT`, and optional `STUB_DELAY_MS`, filters records to `BUCKET_NAME` and `raw/{photoId}.jpg`, claims `processing`, loads stored `analysis` and `verdict`, waits `STUB_DELAY_MS` milliseconds, copies `raw/{photoId}.jpg` to `final/{photoId}.jpg` with `MetadataDirective: "REPLACE"`, `ContentType: "image/jpeg"`, `CacheControl: "public, max-age=86400"`, and `Metadata: { verdict }`, marks `done`, and calls `notifyKiosk`.
 - `services/process-photo-stub/package.json`, `services/process-photo-stub/package-lock.json`, `services/process-photo-stub/tsconfig.json`, `services/process-photo-stub/tests/handler.test.ts`: Service manifest, `esbuild` build script (`dist/index.mjs`), lockfile, TypeScript config, and offline Vitest suite.
 
-Sample fixtures and contracts:
+Frame assets and contracts:
 
-- `assets/frames/sample-event-001/frame.png`, `assets/backgrounds/sample-event-001/background.png`: Sample 1200x1600 PNG fixtures verified by `services/presign/test/assets.test.ts`. They predate the 1200x3600 canvas and are kept only as presign asset fixtures; the compositor stretches any frame to the canvas, so re-export them at 1200x3600 before using them for rendering.
+- `assets/frames/default/nice.png`, `assets/frames/default/naughty.png`: The 1200x3600 transparent PNG verdict frames both processors load, verified by `services/presign/test/assets.test.ts`. Frame art is not per-event: the key is pinned to the `default` folder, so no other frame or background folder under `assets/` is read by any service.
 - `shared/contracts.md`, `docs/backend-integration.md`: Shared v2 contracts and this integration specification.
 
 ---
@@ -582,7 +582,7 @@ Attach `AWSLambdaBasicExecutionRole` (or equivalent CloudWatch Logs permissions)
 4. Integrate WebSocket `$connect` and `$disconnect` routes plus HTTP `POST /presign` and `OPTIONS /presign` routes. Set `ALLOWED_ORIGIN` on `presign` to the exact kiosk origin and keep API Gateway CORS aligned with it.
 5. Attach the four least-privilege IAM policies in Section 7 (including `dynamodb:UpdateItem` on `presign`) along with CloudWatch logging and API Gateway invoke permissions.
 6. Configure CloudFront with S3 Origin Access Control (OAC) for `final/*` only so `raw/*` and `assets/*` stay private.
-7. Upload the event hat and verdict frames to `assets/hats/santa.png`, `assets/frames/{eventId}/nice.png`, and `assets/frames/{eventId}/naughty.png`.
+7. Upload the hat and verdict frames to `assets/hats/santa.png`, `assets/frames/default/nice.png`, and `assets/frames/default/naughty.png`. The folder is always `default`; frames are not resolved per event.
 
 ### Kiosk owner (Ethan)
 
@@ -601,7 +601,7 @@ Attach `AWSLambdaBasicExecutionRole` (or equivalent CloudWatch Logs permissions)
 ### Print desk and assets owner (Tom)
 
 1. Load finished photos from `final/{photoId}.jpg` and read the verdict from S3 object metadata `x-amz-meta-verdict` (`nice` or `naughty`, read case-insensitively) in `/print`.
-2. Supply production 1200x3600 transparent PNG frames at `assets/frames/{eventId}/nice.png` and `assets/frames/{eventId}/naughty.png`, plus the 818x671 transparent hat asset at `assets/hats/santa.png`. Each frame must expose three fully transparent (alpha 0) photo windows; artwork may overlap a window's edges, since the compositor uses each window's bounding box. Both frames of a pair must expose the same number of windows — they need not be pixel-identical, because photos are laid out on the union of the two. Frames exported at any other size are stretched to fit the canvas.
+2. Supply production 1200x3600 transparent PNG frames at `assets/frames/default/nice.png` and `assets/frames/default/naughty.png`, plus the 818x671 transparent hat asset at `assets/hats/santa.png`. The `default` folder is the only one the processors read, so a re-skin replaces those two files rather than adding an event folder. Each frame must expose three fully transparent (alpha 0) photo windows; artwork may overlap a window's edges, since the compositor uses each window's bounding box. Both frames of a pair must expose the same number of windows — they need not be pixel-identical, because photos are laid out on the union of the two. Frames exported at any other size are stretched to fit the canvas.
 
 ---
 

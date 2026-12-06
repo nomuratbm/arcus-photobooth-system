@@ -21,10 +21,10 @@ import {
 import { getConfig } from './config.js';
 import { saveFinalJpegToS3 } from './s3.js';
 
-/** Matches the JPEG quality setting in `src/compose/index.ts` and `src/composite.ts`. */
+/** Matches the JPEG quality setting used by the session pipeline. */
 export const DEFAULT_JPEG_QUALITY = 90;
 
-export type LoadAssetsFn = (bucket: string, eventId: string) => Promise<ComposeAssets>;
+export type LoadAssetsFn = (bucket: string) => Promise<ComposeAssets>;
 export type ApplyHatsFn = (
   image: Buffer,
   faces: Face[],
@@ -71,7 +71,6 @@ function wrapStageError(error: unknown, stage: string): ProcessingError {
 }
 
 function validatePipelineInput(input: PipelineInput): {
-  eventId: string;
   quality?: number;
 } {
   if (!input || typeof input !== 'object') {
@@ -125,12 +124,7 @@ function validatePipelineInput(input: PipelineInput): {
     );
   }
 
-  const eventId =
-    typeof input.eventId === 'string' && input.eventId.trim().length > 0
-      ? input.eventId.trim()
-      : 'default';
-
-  return { eventId, quality: input.jpegQuality };
+  return { quality: input.jpegQuality };
 }
 
 /**
@@ -187,7 +181,7 @@ export async function encodeFinalJpeg(
  *
  * Execution sequence:
  * 1. Validate image, faces, and verdict.
- * 2. Resolve compose assets (`input.assets` or `loadComposeAssets(bucket, eventId)`).
+ * 2. Resolve compose assets (`input.assets` or `loadComposeAssets(bucket)`).
  * 3. `applyHats(image, faces, assets.hat)`
  * 4. `applyFrame(hattedImage, verdict, assets.frames)`
  * 5. `encodeFinalJpeg(framedImage, quality)`
@@ -205,7 +199,7 @@ export function createPipeline(deps: PipelineDependencies = {}): PipelineRunner 
 
   return async function runPipeline(input: PipelineInput): Promise<PipelineResult> {
     const totalStart = performance.now();
-    const { eventId, quality } = validatePipelineInput(input);
+    const { quality } = validatePipelineInput(input);
 
     // 1. Resolve hat and verdict-frame assets
     const assetsStart = performance.now();
@@ -221,7 +215,7 @@ export function createPipeline(deps: PipelineDependencies = {}): PipelineRunner 
         );
       }
       try {
-        assets = await loadAssets(input.bucket, eventId);
+        assets = await loadAssets(input.bucket);
       } catch (error: unknown) {
         throw wrapStageError(error, 'assets');
       }

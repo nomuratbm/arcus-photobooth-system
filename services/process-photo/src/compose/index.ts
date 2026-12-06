@@ -2,7 +2,7 @@
  * Hat and frame compositing for the processing Lambda.
  *
  * Typical use in the handler:
- *   const assets = await loadComposeAssets(bucket, eventId);   // ASSET_MISSING if absent
+ *   const assets = await loadComposeAssets(bucket);   // ASSET_MISSING if absent
  *   const withHats = await applyHats(orientedPhoto, faces, assets.hat);
  *   const framed = await applyFrame(withHats, verdict, assets.frames);
  *   const jpeg = await sharp(framed).jpeg({ quality: 90, mozjpeg: true }).toBuffer();
@@ -25,6 +25,7 @@ export {
   clearComposeAssetCache,
   getComposeAssetCacheSize,
   frameKey,
+  FRAME_EVENT,
   HAT_KEY,
   type ComposeAssets,
   type GetObjectFn,

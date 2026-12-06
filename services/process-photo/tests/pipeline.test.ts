@@ -95,8 +95,8 @@ describe('pipeline orchestration', () => {
     const faces = [makeFace()];
 
     const runPipeline = createPipeline({
-      loadAssets: async (bucket, eventId) => {
-        events.push(`loadAssets:${bucket}/${eventId}`);
+      loadAssets: async (bucket) => {
+        events.push(`loadAssets:${bucket}`);
         return assets;
       },
       applyHats: async (image, passedFaces, hat) => {
@@ -124,11 +124,10 @@ describe('pipeline orchestration', () => {
       faces,
       verdict: 'naughty',
       bucket: 'test-bucket',
-      eventId: 'xmas-2026',
     });
 
     expect(events).toEqual([
-      'loadAssets:test-bucket/xmas-2026',
+      'loadAssets:test-bucket',
       'applyHats',
       'applyFrame:naughty',
       `encodeJpeg:${DEFAULT_JPEG_QUALITY}`,

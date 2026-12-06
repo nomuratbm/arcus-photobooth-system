@@ -13,8 +13,19 @@ export interface ComposeAssets {
 export type GetObjectFn = (bucket: string, key: string) => Promise<Buffer>;
 
 export const HAT_KEY = 'assets/hats/santa.png';
-export const frameKey = (eventId: string, verdict: Verdict) =>
-  `assets/frames/${eventId}/${verdict}.png`;
+
+/**
+ * The single frame set this service renders.
+ *
+ * Sessions still carry an `eventId` for connect/presign validation and DynamoDB
+ * routing, but frame art is not per-event: every strip is framed with
+ * `assets/frames/default/nice.png` or `naughty.png`. Pinning the folder means a
+ * session that arrives with any other event id still renders, instead of failing
+ * with `ASSET_MISSING` on a frame set that was never uploaded.
+ */
+export const FRAME_EVENT = 'default';
+
+export const frameKey = (verdict: Verdict) => `assets/frames/${FRAME_EVENT}/${verdict}.png`;
 
 // Survives warm Lambda invocations. Stores promises so concurrent loads share one fetch.
 const cache = new Map<string, Promise<Buffer>>();
@@ -63,17 +74,16 @@ export function loadHatAsset(
   return getCached(bucket, HAT_KEY, getObject);
 }
 
-/** Loads and caches a single verdict frame (`assets/frames/{eventId}/{verdict}.png`). */
+/** Loads and caches a single verdict frame (`assets/frames/default/{verdict}.png`). */
 export function loadFrameAsset(
   bucket: string,
-  eventId: string,
   verdict: Verdict,
   getObject: GetObjectFn = defaultGetObject,
 ): Promise<Buffer> {
   if (verdict !== 'nice' && verdict !== 'naughty') {
     return Promise.reject(new ComposeError('INTERNAL', `Unknown verdict: ${String(verdict)}`));
   }
-  return getCached(bucket, frameKey(eventId, verdict), getObject);
+  return getCached(bucket, frameKey(verdict), getObject);
 }
 
 /**
@@ -89,13 +99,12 @@ export function loadFrameAsset(
  */
 export async function loadComposeAssets(
   bucket: string,
-  eventId: string,
   getObject: GetObjectFn = defaultGetObject,
 ): Promise<ComposeAssets> {
   const [hat, nice, naughty] = await Promise.all([
     loadHatAsset(bucket, getObject),
-    loadFrameAsset(bucket, eventId, 'nice', getObject),
-    loadFrameAsset(bucket, eventId, 'naughty', getObject),
+    loadFrameAsset(bucket, 'nice', getObject),
+    loadFrameAsset(bucket, 'naughty', getObject),
   ]);
   const [niceSlots, naughtySlots] = await Promise.all([photoSlotsForFrame(nice), photoSlotsForFrame(naughty)]);
   return { hat, frames: { nice, naughty }, slots: unionSlots(niceSlots, naughtySlots) };

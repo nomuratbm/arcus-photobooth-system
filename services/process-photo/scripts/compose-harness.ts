@@ -11,6 +11,7 @@ import {
 import {
   applyFrame,
   applyHats,
+  FRAME_EVENT,
   FRAME_WINDOW,
   OUTPUT_SIZE,
   type PhotoFit,
@@ -46,11 +47,9 @@ function parseArgs(argv: string[]) {
     photos?: string;
     analysis?: string;
     assets?: string;
-    eventId: string;
     out: string;
     fit: PhotoFit;
   } = {
-    eventId: 'default',
     out: resolve(SERVICE_DIR, 'tests/output/compose'),
     fit: 'canvas',
   };
@@ -66,9 +65,6 @@ function parseArgs(argv: string[]) {
       i++;
     } else if (arg === '--assets' && next) {
       opts.assets = resolve(next);
-      i++;
-    } else if (arg === '--event' && next) {
-      opts.eventId = next;
       i++;
     } else if (arg === '--out' && next) {
       opts.out = resolve(next);
@@ -117,7 +113,6 @@ async function createFallbackFrame(verdict: Verdict): Promise<Buffer> {
 
 export async function resolveLocalComposeAssets(
   assetsDir = resolve(REPO_ROOT, 'assets'),
-  eventId = 'default',
 ): Promise<{ hat: Buffer; frames: Required<VerdictFrames>; sourceNote: string }> {
   const notes: string[] = [];
 
@@ -142,12 +137,12 @@ export async function resolveLocalComposeAssets(
   }
 
   const loadFrame = async (verdict: Verdict): Promise<Buffer> => {
-    const diskPath = join(assetsDir, 'frames', eventId, `${verdict}.png`);
+    const diskPath = join(assetsDir, 'frames', FRAME_EVENT, `${verdict}.png`);
     if (existsSync(diskPath)) {
       notes.push(`${verdict}=disk`);
       return readFileSync(diskPath);
     }
-    const fromGit = tryReadGitBlob(`assets/frames/${eventId}/${verdict}.png`);
+    const fromGit = tryReadGitBlob(`assets/frames/${FRAME_EVENT}/${verdict}.png`);
     if (fromGit) {
       notes.push(`${verdict}=git:tom-print-assets`);
       return fromGit;
@@ -434,7 +429,7 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   mkdirSync(opts.out, { recursive: true });
 
-  const assets = await resolveLocalComposeAssets(opts.assets, opts.eventId);
+  const assets = await resolveLocalComposeAssets(opts.assets);
   console.log(`[Harness] Loaded assets (${assets.sourceNote})`);
 
   const cases =

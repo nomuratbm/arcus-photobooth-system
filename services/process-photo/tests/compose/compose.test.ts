@@ -264,8 +264,8 @@ describe('compose asset loader & cache', () => {
 
     const store: Record<string, Buffer> = {
       [HAT_KEY]: hat,
-      [frameKey('xmas-2026', 'nice')]: nice,
-      [frameKey('xmas-2026', 'naughty')]: naughty,
+      [frameKey('nice')]: nice,
+      [frameKey('naughty')]: naughty,
     };
 
     const fetcher = vi.fn(async (_bucket: string, key: string) => {
@@ -279,12 +279,15 @@ describe('compose asset loader & cache', () => {
     });
 
     const [first, second] = await Promise.all([
-      loadComposeAssets('test-bucket', 'xmas-2026', fetcher),
-      loadComposeAssets('test-bucket', 'xmas-2026', fetcher),
+      loadComposeAssets('test-bucket', fetcher),
+      loadComposeAssets('test-bucket', fetcher),
     ]);
     const thirdHat = await loadHatAsset('test-bucket', fetcher);
-    const thirdFrame = await loadFrameAsset('test-bucket', 'xmas-2026', 'nice', fetcher);
+    const thirdFrame = await loadFrameAsset('test-bucket', 'nice', fetcher);
 
+    // Frames are not per-event: the key is pinned to the default frame set.
+    expect(frameKey('nice')).toBe('assets/frames/default/nice.png');
+    expect(frameKey('naughty')).toBe('assets/frames/default/naughty.png');
     expect(fetcher).toHaveBeenCalledTimes(3);
     expect(getComposeAssetCacheSize()).toBe(3);
     expect(first.hat).toBe(hat);

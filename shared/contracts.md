@@ -66,7 +66,7 @@ type PresignErrorCode = ErrorCode | 'ANALYSIS_CONFLICT' | 'SESSION_UNAVAILABLE';
 |---|---|
 | Raw keys | `raw/{photoId}/{index}.jpg`, indices 1–3 only |
 | Final key | `final/{photoId}.jpg` |
-| Frame assets | `assets/frames/{eventId}/nice.png`, `assets/frames/{eventId}/naughty.png` |
+| Frame assets | `assets/frames/default/nice.png`, `assets/frames/default/naughty.png` |
 | Hat asset | `assets/hats/santa.png` |
 | New `work/` writes | None |
 | Final object | Create-only JPEG, `Cache-Control: public, max-age=300`, metadata `verdict`, `photoid`, `schemaversion=2` |
@@ -144,8 +144,10 @@ Every guest session uploads one 3:4 portrait photo identified by a lowercase UUI
 |---|---|---|---|---|
 | Raw photo | `raw/{photoId}.jpg` | Original captured still | Kiosk (direct presigned PUT) | `process-photo`, `process-photo-stub` |
 | Final photo | `final/{photoId}.jpg` | Composited 1200x3600 JPEG | `process-photo`, `process-photo-stub` | CloudFront, Kiosk, Admin `/print` |
-| Verdict frames | `assets/frames/{eventId}/nice.png`, `assets/frames/{eventId}/naughty.png` | 1200x3600 transparent PNG frames | Asset upload | `process-photo` |
-| Hat asset | `assets/hats/santa.png` | Transparent Santa hat PNG (818x671) | Asset upload | `process-photo` |
+| Verdict frames | `assets/frames/default/nice.png`, `assets/frames/default/naughty.png` | 1200x3600 transparent PNG frames | Asset upload | `process-photo`, `process-photo-stub` |
+| Hat asset | `assets/hats/santa.png` | Transparent Santa hat PNG (818x671) | Asset upload | `process-photo` (the stub never loads a hat) |
+
+Frame art is not per-event. `eventId` still validates at connect and presign and still routes the DynamoDB session item, but the processors resolve frames from the `default` folder only, so every session renders with the same nice/naughty pair.
 
 ### Final object headers and metadata
 
@@ -320,7 +322,7 @@ https://{CLOUDFRONT_DOMAIN}/final/{photoId}.jpg
 | `CONNECTION_INDEX_NAME` | DynamoDB GSI name on `connectionId` | `ws-disconnect` |
 | `WS_ENDPOINT` | API Gateway WebSocket management URL (`https://...` or `wss://...`) | `process-photo`, `process-photo-stub` |
 | `ALLOWED_ORIGIN` | Allowed browser origin for presign CORS | `presign` |
-| `DEFAULT_EVENT_ID` | Default event ID for frame assets (`default`) | `process-photo` |
+| `DEFAULT_EVENT_ID` | Event ID applied at connect when the query parameter is absent (`default`). Frame assets are not derived from it. | `ws-connect`, `process-photo` (diagnostic config fallback) |
 | `STUB_DELAY_MS` | Artificial delay in milliseconds for `process-photo-stub` (default `2000`) | `process-photo-stub` |
 | `CLOUDFRONT_DOMAIN` | CloudFront distribution domain | Kiosk (`NEXT_PUBLIC_CLOUDFRONT_DOMAIN`), E2E test script |
 

@@ -88,7 +88,8 @@ describe('three-capture 1200x3600 compositor', () => {
     const loadAssets = vi.fn(async () => { order.push('assets'); return assets(); });
     const result = await createSessionPipeline({ loadAssets, applyHats: hats, applyFrame: frameStage })(input);
     expect(order).toEqual(['assets', 'hat', 'hat', 'hat', 'frame']);
-    expect(loadAssets).toHaveBeenCalledExactlyOnceWith('test-bucket', 'default');
+    // Assets are resolved from the bucket alone: frame art is not per-event.
+    expect(loadAssets).toHaveBeenCalledExactlyOnceWith('test-bucket');
     expect(frameStage).toHaveBeenCalledTimes(1);
     const image = await pixels(result.jpegBuffer);
     for (const slot of slots) {
@@ -131,7 +132,7 @@ describe('three-capture 1200x3600 compositor', () => {
     clearComposeAssetCache();
     const denied = Object.assign(new Error('Access denied'), { $metadata: { httpStatusCode: 403 } });
     const getObject = vi.fn(async () => { throw denied; });
-    const retry = createSessionPipeline({ loadAssets: (bucket, event) => loadComposeAssets(bucket, event, getObject) });
+    const retry = createSessionPipeline({ loadAssets: (bucket) => loadComposeAssets(bucket, getObject) });
     await expect(retry(input)).rejects.toBe(denied);
     await expect(retry(input)).rejects.toBe(denied);
     expect(getObject).toHaveBeenCalledTimes(6);

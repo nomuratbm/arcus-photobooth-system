@@ -59,11 +59,12 @@ export async function normalizeSessionShot(image: Buffer, analysis: FaceAnalysis
 }
 
 export interface SessionPipelineDependencies {
-  loadAssets?: (bucket: string, eventId: string) => Promise<ComposeAssets>;
+  loadAssets?: (bucket: string) => Promise<ComposeAssets>;
   applyHats?: typeof applyHats;
   applyFrame?: typeof applyFrame;
 }
 
+/** The event id is part of the session contract, but frame art always comes from `FRAME_EVENT`. */
 export function validateSessionPipelineInput(input: SessionPipelineInput): void {
   if (!input || !Array.isArray(input.shots) || input.shots.length !== 3
     || input.shots.some((shot, index) => shot?.index !== index + 1)
@@ -77,10 +78,10 @@ export function createSessionPipeline(deps: SessionPipelineDependencies = {}) {
     validateSessionPipelineInput(input);
     let assets: ComposeAssets;
     try {
-      assets = await (deps.loadAssets ?? loadComposeAssets)(input.bucket, input.eventId);
+      assets = await (deps.loadAssets ?? loadComposeAssets)(input.bucket);
     } catch (error) {
       if (isComposeError(error) && error.code === 'ASSET_MISSING') {
-        throw new TerminalInputError('ASSET_MISSING', 'A required event frame or hat is missing');
+        throw new TerminalInputError('ASSET_MISSING', 'A required frame or hat is missing');
       }
       throw error; // Permission, network, and service failures remain retryable.
     }

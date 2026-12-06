@@ -29,12 +29,10 @@ export interface PipelineInput {
   verdict: Verdict;
   /** Optional lowercase UUID v4 photoId; when set, uploads `final/{photoId}.jpg` to S3. */
   photoId?: string;
-  /** Pre-loaded compose assets; when omitted, `bucket` (and optional `eventId`) are used. */
+  /** Pre-loaded compose assets; when omitted, they are loaded from `bucket`. */
   assets?: ComposeAssets;
   /** S3 bucket for loading compose assets and/or uploading `final/{photoId}.jpg`. */
   bucket?: string;
-  /** Event identifier for frame asset lookup (defaults to `'default'`). */
-  eventId?: string;
   /** JPEG output quality (1..100, default 90). */
   jpegQuality?: number;
 }

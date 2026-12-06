@@ -52,7 +52,7 @@ sequenceDiagram
 | 5 | Smile scoring → verdict | `shared/scoring` (`computeSmileRatio`, `aggregateRatio`, `verdictFor`) | Applied by `services/presign` at accept time; the session mean must equal the stored `smileRatio` |
 | 6 | Santa hat on every detected face | `src/compose/apply-hats.ts` (`applyHats`) | Per shot, before layout |
 | 7 | Three shots appended onto the canvas | `src/session-layout.ts` (`composeSessionPhotos`) | 1200×3600; the three slots come from the frame art (see Assets), `fit: 'contain'` so nothing is cropped and backgrounds stay intact |
-| 8 | Verdict frame overlaid once | `src/compose/apply-frame.ts` (`applyFrame`, `photoFit: 'canvas'`) | `assets/frames/{eventId}/{nice\|naughty}.png` |
+| 8 | Verdict frame overlaid once | `src/compose/apply-frame.ts` (`applyFrame`, `photoFit: 'canvas'`) | `assets/frames/default/{nice\|naughty}.png` |
 | 9 | Encode final JPEG | `src/session-pipeline.ts` | mozjpeg, quality 90 |
 | 10 | Write `final/{photoId}.jpg` | `src/s3.ts` (`saveFinalJpegToS3`) | `If-None-Match: *` keeps retries from overwriting |
 | 11 | Notify the kiosk, ignore `GoneException` | `src/websocket.ts` (`notifySessionResult`) | schemaVersion 2 `done` / `error` messages |
@@ -64,12 +64,17 @@ sequenceDiagram
 | Asset | Key | Loaded by |
 |---|---|---|
 | Santa hat | `assets/hats/santa.png` | `src/compose/assets.ts` (`HAT_KEY`) |
-| Nice frame | `assets/frames/{eventId}/nice.png` | `src/compose/assets.ts` (`frameKey`) |
-| Naughty frame | `assets/frames/{eventId}/naughty.png` | `src/compose/assets.ts` (`frameKey`) |
+| Nice frame | `assets/frames/default/nice.png` | `src/compose/assets.ts` (`frameKey`) |
+| Naughty frame | `assets/frames/default/naughty.png` | `src/compose/assets.ts` (`frameKey`) |
 
 Assets are cached in memory across warm invocations. A missing hat or frame raises
 `ASSET_MISSING` (terminal); permission and network failures stay retryable.
 No background assets are read by this service.
+
+Frame keys are pinned to the `default` folder (`FRAME_EVENT`) and are not derived from the
+session's `eventId`. The event id still validates and still routes the session item, but a
+session that arrives under any other event renders with the same nice/naughty pair instead
+of failing on a frame set that was never uploaded.
 
 ### Photo windows come from the frame art
 
@@ -114,7 +119,7 @@ sizes are stretched.
 | `BUCKET_NAME` | Yes | - | Photobooth S3 bucket |
 | `TABLE_NAME` | Yes | - | DynamoDB three-shot session table |
 | `WS_ENDPOINT` | Yes | - | API Gateway WebSocket **management** endpoint (`https://`, not `wss://`) |
-| `DEFAULT_EVENT_ID` | No | `default` | Legacy diagnostic-config fallback; the active handler reads `eventId` from the session item |
+| `DEFAULT_EVENT_ID` | No | `default` | Legacy diagnostic-config fallback; the active handler reads `eventId` from the session item, and frame keys never use it |
 
 `getProcessorConfig()` throws unless the three required variables are present.
 

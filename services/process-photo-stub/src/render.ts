@@ -13,17 +13,17 @@ export async function renderStubSession(input: SessionRenderInput, client: S3Sen
   validateSessionPipelineInput(input);
   let frame: Buffer;
   try {
-    frame = await loadFrameAsset(input.bucket, input.eventId, input.verdict, async (bucket, key) => {
+    frame = await loadFrameAsset(input.bucket, input.verdict, async (bucket, key) => {
       const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
       if (!response.Body) throw new Error("S3 returned no frame body");
       const bytes = Buffer.isBuffer(response.Body) || response.Body instanceof Uint8Array
         ? Buffer.from(response.Body) : Buffer.from(await response.Body.transformToByteArray());
-      if (bytes.length === 0) throw new ComposeError("ASSET_MISSING", "Event frame is empty");
+      if (bytes.length === 0) throw new ComposeError("ASSET_MISSING", "Verdict frame is empty");
       return bytes;
     });
   } catch (error) {
     if (isComposeError(error) && error.code === "ASSET_MISSING") {
-      throw new TerminalInputError("ASSET_MISSING", "The required event frame is missing");
+      throw new TerminalInputError("ASSET_MISSING", "The required verdict frame is missing");
     }
     throw error;
   }

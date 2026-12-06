@@ -150,12 +150,12 @@ describe('loadComposeAssets verdict-pair slots', () => {
     const naughty = await makeFrame(600, 1800, [rect(20, 50, 560, 470), rect(20, 560, 560, 470), rect(20, 1070, 560, 470)]);
     const store: Record<string, Buffer> = {
       [HAT_KEY]: hat,
-      [frameKey('xmas-2026', 'nice')]: nice,
-      [frameKey('xmas-2026', 'naughty')]: naughty,
+      [frameKey('nice')]: nice,
+      [frameKey('naughty')]: naughty,
     };
     const fetcher = vi.fn(async (_bucket: string, key: string) => store[key]);
 
-    const assets = await loadComposeAssets('test-bucket', 'xmas-2026', fetcher);
+    const assets = await loadComposeAssets('test-bucket', fetcher);
     expect(assets.frames).toEqual({ nice, naughty });
     expect(assets.slots).toEqual([
       rect(40, 100, 1120, 940),
@@ -170,12 +170,12 @@ describe('loadComposeAssets verdict-pair slots', () => {
     const naughty = await makeFrame(600, 1800, [rect(30, 60, 540, 700), rect(30, 900, 540, 700)]);
     const store: Record<string, Buffer> = {
       [HAT_KEY]: hat,
-      [frameKey('xmas-2026', 'nice')]: nice,
-      [frameKey('xmas-2026', 'naughty')]: naughty,
+      [frameKey('nice')]: nice,
+      [frameKey('naughty')]: naughty,
     };
     const fetcher = vi.fn(async (_bucket: string, key: string) => store[key]);
 
-    await expect(loadComposeAssets('test-bucket', 'xmas-2026', fetcher))
+    await expect(loadComposeAssets('test-bucket', fetcher))
       .rejects.toMatchObject({ name: 'ComposeError', code: 'ASSET_MISSING' });
     expect(fetcher).toHaveBeenCalledTimes(3);
   });
@@ -187,12 +187,12 @@ describe('loadComposeAssets verdict-pair slots', () => {
     const naughty = await makeFrame(600, 1800, holes);
     const store: Record<string, Buffer> = {
       [HAT_KEY]: hat,
-      [frameKey('xmas-2026', 'nice')]: nice,
-      [frameKey('xmas-2026', 'naughty')]: naughty,
+      [frameKey('nice')]: nice,
+      [frameKey('naughty')]: naughty,
     };
     const fetcher = vi.fn(async (_bucket: string, key: string) => store[key]);
 
-    const assets = await loadComposeAssets('test-bucket', 'xmas-2026', fetcher);
+    const assets = await loadComposeAssets('test-bucket', fetcher);
     expect(assets.frames).toEqual({ nice, naughty });
     expect(assets.slots).toEqual(await photoSlotsForFrame(nice));
     expect(assets.slots).toHaveLength(SLOT_COUNT);

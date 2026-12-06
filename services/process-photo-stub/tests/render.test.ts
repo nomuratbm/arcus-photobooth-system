@@ -74,7 +74,7 @@ describe("un-hatted three-capture rendering", () => {
       Object.assign(new Error("private detail"), { $metadata: { httpStatusCode: 404 } })]) {
       clearComposeAssetCache();
       await expect(renderStubSession(input, { send: vi.fn().mockRejectedValue(error) }))
-        .rejects.toMatchObject({ code: "ASSET_MISSING", message: "The required event frame is missing" });
+        .rejects.toMatchObject({ code: "ASSET_MISSING", message: "The required verdict frame is missing" });
     }
     clearComposeAssetCache();
     await expect(renderStubSession(input, { send: vi.fn().mockResolvedValue({ Body: Buffer.alloc(0) }) }))
