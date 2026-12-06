@@ -1,0 +1,95 @@
+name: Lambda arm64 artifact build
+
+# Prompt 09 (reproducible Linux Lambda artifacts) — native verification WITHOUT local Docker.
+# A real GitHub-hosted Linux arm64 (glibc) runner lets `npm ci` resolve Sharp 0.35.6 and its
+# @img/sharp-linux-arm64 / @img/sharp-libvips-linux-arm64 bindings from each service lockfile,
+# import every handler, and smoke-test a real 1200x3600 Sharp composition.
+#
+# This workflow only builds + verifies ZIPs. It performs NO AWS calls and uploads NO artifacts
+# to S3/ECR/Lambda. Staging/deployment happens later under the separately-gated AWS prompts.
+
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Bundle to build (all = every service)'
+        required: false
+        default: all
+        type: choice
+        options:
+          - all
+          - process-photo
+          - process-photo-stub
+          - presign
+          - ws-connect
+          - ws-disconnect
+  pull_request:
+    paths:
+      - 'services/**'
+      - 'shared/**'
+      - 'infra/scripts/**'
+      - 'infra/artifact-manifest.schema.json'
+      - '.github/workflows/artifacts-arm64.yml'
+  push:
+    branches:
+      - xmas
+    paths:
+      - 'services/**'
+      - 'shared/**'
+      - 'infra/scripts/**'
+      - 'infra/artifact-manifest.schema.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: artifacts-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-arm64:
+    name: Build + native smoke (linux/arm64)
+    # GitHub-hosted arm64 runner. If unavailable on your plan, point this at an
+    # equivalent self-hosted aarch64 Linux runner (must report arch=arm64, glibc).
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      ARTIFACT_SMOKE: runner
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fail closed unless the runner is Linux arm64 glibc Node 24
+        run: |
+          set -euo pipefail
+          uname -a
+          node -e 'const a=require("node:assert/strict");a.equal(process.platform,"linux","not linux");a.equal(process.arch,"arm64","not arm64");a.equal(process.versions.node.split(".")[0],"24","not Node 24");a.ok(process.report.getReport().header.glibcVersionRuntime,"no glibc");console.log("runner ok",process.platform,process.arch,process.versions.node,"glibc",process.report.getReport().header.glibcVersionRuntime)'
+
+      - name: Source / lockfile validation (not native acceptance)
+        run: bash infra/scripts/build-artifacts.sh --validate
+
+      - name: Build reproducible ZIPs + native handler/Sharp smoke on this runner
+        run: bash infra/scripts/build-artifacts.sh --smoke runner --service "${{ github.event.inputs.service || 'all' }}"
+
+      - name: Verify manifest well-formedness, ZIP limits and SHA-256 vs files
+        run: |
+          set -euo pipefail
+          RUN_DIR="$(ls -d infra/.build/artifacts/run-* | sort | tail -1)"
+          echo "Verifying ${RUN_DIR}/artifact-manifest.json"
+          node infra/scripts/verify-manifest.mjs "${RUN_DIR}/artifact-manifest.json" "${RUN_DIR}"
+          cat "${RUN_DIR}/artifact-manifest.json"
+
+      - name: Upload verified artifacts + manifest (repo/CI storage only, never AWS)
+        uses: actions/upload-artifact@v4
+        with:
+          name: lambda-arm64-artifacts-${{ github.sha }}
+          path: infra/.build/artifacts/
+          if-no-files-found: error
+          retention-days: 30

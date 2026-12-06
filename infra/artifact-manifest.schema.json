@@ -14,7 +14,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["service", "commit", "architecture", "runtime", "zipPath", "sha256", "compressedBytes", "nativeSmoke", "smokeImage", "sourceDirty"],
+        "required": ["service", "commit", "architecture", "runtime", "zipPath", "sha256", "compressedBytes", "nativeSmoke", "smokeEnvironment", "sourceDirty"],
         "properties": {
           "service": { "enum": ["process-photo", "process-photo-stub", "presign", "ws-connect", "ws-disconnect"] },
           "commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
@@ -23,9 +23,26 @@
           "zipPath": { "type": "string", "minLength": 1, "pattern": "\\.zip$" },
           "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
           "compressedBytes": { "type": "integer", "minimum": 1, "maximum": 52428800 },
-          "nativeSmoke": { "const": true },
-          "smokeImage": { "type": "string", "pattern": "^public\\.ecr\\.aws/lambda/nodejs@sha256:[a-f0-9]{64}$" },
-          "sourceDirty": { "type": "boolean", "description": "True artifacts are local verification only; deployment tooling must reject them." }
+          "nativeSmoke": { "const": true, "description": "A real handler import + 1200x3600 Sharp composition succeeded in this environment." },
+          "smokeEnvironment": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+              "kind": { "enum": ["docker-image", "ci-runner"] },
+              "detail": { "type": "string", "pattern": "^public\\.ecr\\.aws/lambda/nodejs@sha256:[a-f0-9]{64}$", "description": "Digest-pinned Lambda image (docker-image kind only)." },
+              "platform": { "const": "linux" },
+              "arch": { "const": "arm64" },
+              "node": { "type": "string", "pattern": "^24\\." },
+              "glibc": { "type": "string", "minLength": 1 },
+              "runner": { "type": ["string", "null"] }
+            },
+            "allOf": [
+              { "if": { "properties": { "kind": { "const": "docker-image" } } }, "then": { "required": ["detail"] } },
+              { "if": { "properties": { "kind": { "const": "ci-runner" } } }, "then": { "required": ["platform", "arch", "node", "glibc"] } }
+            ]
+          },
+          "sourceDirty": { "type": "boolean", "description": "True artifacts are verification only; deployment tooling must reject them." }
         }
       }
     }

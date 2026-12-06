@@ -11,19 +11,23 @@ ARCH=arm64
 SERVICE=all
 MODE=build
 IMAGE="${LAMBDA_BUILD_IMAGE:-}"
+# Native smoke host: 'docker' runs the smoke inside a digest-pinned Lambda image; 'runner'
+# runs it directly on the current machine, which must already be a matching Linux arm64
+# glibc Node 24 environment (e.g. a GitHub Actions ubuntu-24.04-arm CI runner).
+SMOKE="${ARTIFACT_SMOKE:-docker}"
 ALLOW_DIRTY=false
 export AWS_PAGER='' MSYS_NO_PATHCONV=1
 
 usage() {
-  printf '%s\n' 'Usage: build-artifacts.sh [--validate] [--arch arm64] [--service all|process-photo|process-photo-stub|presign|ws-connect|ws-disconnect] [--image public.ecr.aws/lambda/nodejs@sha256:DIGEST] [--allow-dirty]'
+  printf '%s\n' 'Usage: build-artifacts.sh [--validate] [--arch arm64] [--service all|process-photo|process-photo-stub|presign|ws-connect|ws-disconnect] [--smoke docker|runner] [--image public.ecr.aws/lambda/nodejs@sha256:DIGEST] [--allow-dirty]'
 }
 fail() { printf 'Artifact build blocked: %s\n' "$*" >&2; exit 1; }
 while (($#)); do
   case "$1" in
     --validate) MODE=validate; shift ;;
-    --arch|--service|--image)
+    --arch|--service|--image|--smoke)
       (($# >= 2)) || fail "Missing value for $1"
-      case "$1" in --arch) ARCH="$2";; --service) SERVICE="$2";; --image) IMAGE="$2";; esac
+      case "$1" in --arch) ARCH="$2";; --service) SERVICE="$2";; --image) IMAGE="$2";; --smoke) SMOKE="$2";; esac
       shift 2 ;;
     --allow-dirty) ALLOW_DIRTY=true; shift ;;
     --help|-h) usage; exit 0 ;;
@@ -32,6 +36,7 @@ while (($#)); do
 done
 [[ "$ARCH" == arm64 ]] || fail 'Only the approved arm64 target is supported; x64 requires separate testing.'
 case "$SERVICE" in all|process-photo|process-photo-stub|presign|ws-connect|ws-disconnect) ;; *) fail 'Unknown service';; esac
+[[ "$SMOKE" == docker || "$SMOKE" == runner ]] || fail '--smoke must be docker or runner'
 command -v node >/dev/null || fail 'Node.js 24 is required'
 node -e 'if (process.versions.node.split(".")[0] !== "24") throw Error("Node.js 24 is required")'
 
@@ -66,10 +71,16 @@ console.log('Source/lockfile checks passed (not Linux artifact acceptance).');
 NODE
 [[ "$MODE" == validate ]] && exit 0
 
-[[ "$IMAGE" =~ ^public\.ecr\.aws/lambda/nodejs@sha256:[a-f0-9]{64}$ ]] || fail 'Supply a digest-pinned Lambda Node.js image via --image or LAMBDA_BUILD_IMAGE.'
-for tool in npm git docker python; do command -v "$tool" >/dev/null || fail "Required tool unavailable: $tool";done
-docker info >/dev/null || fail 'Docker engine is unavailable'
-docker image inspect "$IMAGE" >/dev/null || fail 'The pinned image must already be available locally; no implicit image pull is performed.'
+for tool in npm git node python; do command -v "$tool" >/dev/null || fail "Required tool unavailable: $tool"; done
+if [[ "$SMOKE" == docker ]]; then
+  [[ "$IMAGE" =~ ^public\.ecr\.aws/lambda/nodejs@sha256:[a-f0-9]{64}$ ]] || fail 'Supply a digest-pinned Lambda Node.js image via --image or LAMBDA_BUILD_IMAGE for --smoke docker.'
+  command -v docker >/dev/null || fail 'Docker engine required for --smoke docker'
+  docker info >/dev/null || fail 'Docker engine is unavailable'
+  docker image inspect "$IMAGE" >/dev/null || fail 'The pinned image must already be available locally; no implicit image pull is performed.'
+else
+  # runner mode: the current host must already be the Lambda-matching platform. Fail closed otherwise.
+  node -e 'const a=require("node:assert/strict");a.equal(process.platform,"linux","native smoke requires a Linux host");a.equal(process.arch,"arm64","native smoke requires an arm64 host");a.equal(process.versions.node.split(".")[0],"24","Node.js 24 is required");a.ok(process.report.getReport().header.glibcVersionRuntime,"a glibc runtime is required")' || fail '--smoke runner requires a matching Linux arm64 glibc Node 24 environment (e.g. a CI arm64 runner)'
+fi
 DIRTY=false
 [[ -z "$(git -C "$ROOT" status --porcelain)" ]] || DIRTY=true
 [[ "$DIRTY" == false || "$ALLOW_DIRTY" == true ]] || fail 'Commit the reviewed source first, or use --allow-dirty for non-release artifacts.'
@@ -92,6 +103,23 @@ npm --prefix "$ROOT/services/ws-disconnect" test
 
 SERVICES=(process-photo process-photo-stub presign ws-connect ws-disconnect)
 [[ "$SERVICE" == all ]] || SERVICES=("$SERVICE")
+# Native smoke program: handler import + a 1200x3600 Sharp composition. Executed identically
+# inside the pinned Lambda image (docker) or directly on the arm64 runner. No network/credentials.
+SMOKE_JS='
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+assert.equal(process.platform, "linux"); assert.equal(process.arch, "arm64");
+assert.equal(process.versions.node.split(".")[0], "24");
+assert.ok(process.report.getReport().header.glibcVersionRuntime);
+const handler = await import("./index.mjs"); assert.equal(typeof handler.handler, "function");
+if (existsSync("./node_modules/sharp")) {
+  const {default: sharp} = await import("sharp");
+  const jpeg = await sharp({create:{width:1200,height:3600,channels:3,background:"#0b2a1e"}})
+    .composite([{input:await sharp({create:{width:100,height:100,channels:3,background:"red"}}).png().toBuffer(),left:55,top:83}]).jpeg().toBuffer();
+  assert.deepEqual(((m)=>[m.format,m.width,m.height])(await sharp(jpeg).metadata()), ["jpeg",1200,3600]);
+}
+console.log(JSON.stringify({nativeSmoke:true,node:process.versions.node,architecture:process.arch,platform:process.platform}));
+'
 for service in "${SERVICES[@]}"; do
   SERVICE_DIR="$ROOT/services/$service"
   STAGE="$RUN_DIR/$service/package"
@@ -155,27 +183,17 @@ writeFileSync(join(target, 'package.json'), JSON.stringify({ private: true, type
 writeFileSync(join(target, '..', 'native-closure.json'), JSON.stringify(Object.fromEntries(copied), null, 2) + '\n');
 NODE
   fi
-  # No network or credentials are available to the smoke container. Only the package is mounted.
-  MOUNT_STAGE="$STAGE"
-  if command -v cygpath >/dev/null; then MOUNT_STAGE="$(cygpath -am "$STAGE")"; fi
-  docker run --rm --network none --read-only --tmpfs /tmp:rw --platform linux/arm64 \
-    --mount "type=bind,source=$MOUNT_STAGE,target=/var/task,readonly" --workdir /var/task \
-    --env AWS_EC2_METADATA_DISABLED=true --env AWS_REGION=ap-southeast-1 \
-    --entrypoint node "$IMAGE" --input-type=module -e '
-      import assert from "node:assert/strict";
-      import { existsSync } from "node:fs";
-      assert.equal(process.platform, "linux"); assert.equal(process.arch, "arm64");
-      assert.equal(process.versions.node.split(".")[0], "24");
-      assert.ok(process.report.getReport().header.glibcVersionRuntime);
-      const handler = await import("./index.mjs"); assert.equal(typeof handler.handler, "function");
-      if (existsSync("./node_modules/sharp")) {
-        const {default: sharp} = await import("sharp");
-        const jpeg = await sharp({create:{width:1200,height:3600,channels:3,background:"#0b2a1e"}})
-          .composite([{input:await sharp({create:{width:100,height:100,channels:3,background:"red"}}).png().toBuffer(),left:55,top:83}]).jpeg().toBuffer();
-        assert.deepEqual(((m)=>[m.format,m.width,m.height])(await sharp(jpeg).metadata()), ["jpeg",1200,3600]);
-      }
-      console.log(JSON.stringify({nativeSmoke:true,node:process.versions.node,architecture:process.arch}));
-    ' | tee "$RUN_DIR/$service/smoke.json"
+  # No network or credentials are available to the smoke environment. Only the package is used.
+  if [[ "$SMOKE" == docker ]]; then
+    MOUNT_STAGE="$STAGE"
+    if command -v cygpath >/dev/null; then MOUNT_STAGE="$(cygpath -am "$STAGE")"; fi
+    docker run --rm --network none --read-only --tmpfs /tmp:rw --platform linux/arm64 \
+      --mount "type=bind,source=$MOUNT_STAGE,target=/var/task,readonly" --workdir /var/task \
+      --env AWS_EC2_METADATA_DISABLED=true --env AWS_REGION=ap-southeast-1 \
+      --entrypoint node "$IMAGE" --input-type=module -e "$SMOKE_JS" | tee "$RUN_DIR/$service/smoke.json"
+  else
+    ( cd "$STAGE" && AWS_EC2_METADATA_DISABLED=true AWS_REGION=ap-southeast-1 node --input-type=module -e "$SMOKE_JS" ) | tee "$RUN_DIR/$service/smoke.json"
+  fi
   # Sorted entries and fixed timestamps make the ZIP reproducible with a fixed Python/zlib toolchain.
   python - "$STAGE" "$RUN_DIR/$service.zip" <<'PY'
 import pathlib, sys, zipfile
@@ -194,17 +212,27 @@ if output.stat().st_size > 50 * 1024 * 1024:
     raise SystemExit('Compressed Lambda package exceeds the conservative 50 MiB gate')
 PY
 done
-node --input-type=module - "$RUN_DIR" "$COMMIT" "$DIRTY" "$IMAGE" "${SERVICES[@]}" <<'NODE'
+node --input-type=module - "$RUN_DIR" "$COMMIT" "$DIRTY" "$IMAGE" "$SMOKE" "${SERVICES[@]}" <<'NODE'
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-const [dir, commit, dirty, image, ...services] = process.argv.slice(2);
+const [dir, commit, dirty, image, smokeMode, ...services] = process.argv.slice(2);
+const hostInfo = () => ({
+  platform: process.platform,
+  arch: process.arch,
+  node: process.versions.node,
+  glibc: process.report.getReport().header.glibcVersionRuntime,
+  runner: process.env.CI === 'true' ? (process.env.RUNNER_NAME || 'ci-runner') : null,
+});
 const artifacts = services.map(service => {
   const zipPath = resolve(dir, `${service}.zip`);
   const bytes = readFileSync(zipPath);
+  const smokeEnvironment = smokeMode === 'runner'
+    ? { kind: 'ci-runner', ...hostInfo() }
+    : { kind: 'docker-image', detail: image };
   return { service, commit, architecture: 'arm64', runtime: 'nodejs24.x', zipPath,
     sha256: createHash('sha256').update(bytes).digest('hex'), compressedBytes: bytes.length,
-    nativeSmoke: true, smokeImage: image, sourceDirty: dirty === 'true' };
+    nativeSmoke: true, smokeEnvironment, sourceDirty: dirty === 'true' };
 });
 writeFileSync(join(dir, 'artifact-manifest.json'), JSON.stringify({ schemaVersion: 1, artifacts }, null, 2) + '\n');
 console.log(`Manifest written: ${join(dir, 'artifact-manifest.json')}`);
