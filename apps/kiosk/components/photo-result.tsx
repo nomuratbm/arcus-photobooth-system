@@ -14,8 +14,6 @@ export function PhotoResult({ url }: { url: string }) {
   const routerRef = useRef(router);
   const [seconds, setSeconds] = useState(RESULT_SECONDS);
 
-  // Keep the latest router for the countdown callback without re-running the
-  // timer effect (refs must not be written during render).
   useEffect(() => {
     routerRef.current = router;
   }, [router]);
@@ -44,8 +42,6 @@ export function PhotoResult({ url }: { url: string }) {
         <span className="font-display text-5xl tabular-nums">{seconds}</span>
         <span className="mt-1 block text-sm text-paper/70">seconds</span>
       </p>
-      {/* Tall, scrollable frame: the strip is portrait, so size it by height
-          (well beyond one viewport) instead of letterboxing it into one screen. */}
       <div className="relative aspect-[600/1697] h-[170dvh] max-w-[92vw] overflow-hidden rounded-[2rem] border-[12px] border-paper bg-black">
         <Image
           src={url}
@@ -82,6 +78,28 @@ export function BoothNotice({
       >
         {action}
       </button>
+    </div>
+  );
+}
+
+/**
+ * Full-screen status overlay for in-session waits (uploading, processing).
+ * Different from BoothNotice: has a spinner and no user action.
+ */
+export function BoothStatus({
+  title,
+  subtitle,
+}: {
+  title: string;
+  subtitle?: string;
+}) {
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-black/80 px-8 text-center backdrop-blur-sm">
+      <div className="size-14 animate-spin rounded-full border-4 border-paper/20 border-t-amber" />
+      <div className="space-y-1">
+        <p className="font-display text-3xl text-paper">{title}</p>
+        {subtitle ? <p className="text-paper/70">{subtitle}</p> : null}
+      </div>
     </div>
   );
 }
