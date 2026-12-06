@@ -4,34 +4,30 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { Verdict } from "../../../shared/contracts";
+import { KIOSK_COPY } from "@/lib/kiosk-copy";
 
 const RESULT_SECONDS = 30;
 
 const exitClassName = "rounded-full bg-paper px-8 py-3 font-medium text-ink";
 
-export type Verdict = "nice" | "naughty";
+// Single shared definition (shared/lib/types.ts via shared/contracts.ts); re-exported
+// so callers such as /preview/result import the contract type, not a local copy.
+export type { Verdict };
 
-const VERDICT_COPY: Record<Verdict, { title: string; line: string; cardClass: string }> = {
-  nice: {
-    title: "You're on the Nice list",
-    line: "Santa says keep it up!",
-    cardClass: "bg-nice text-paper",
-  },
-  naughty: {
-    title: "You're on the Naughty list",
-    line: "A little mischief this year.",
-    cardClass: "bg-naughty text-paper",
-  },
+// Presentation only. Guest-facing verdict copy lives in apps/kiosk/lib/kiosk-copy.ts.
+const VERDICT_CARD_CLASS: Record<Verdict, string> = {
+  nice: "bg-nice text-paper",
+  naughty: "bg-naughty text-paper",
 };
 
 export function VerdictBanner({ verdict }: { verdict: Verdict }) {
-  const { title, line, cardClass } = VERDICT_COPY[verdict];
   return (
     <div
-      className={`sticky top-4 z-10 w-full max-w-md rounded-3xl px-6 py-4 text-center shadow-xl ${cardClass}`}
+      className={`sticky top-4 z-10 w-full max-w-md rounded-3xl px-6 py-4 text-center shadow-xl ${VERDICT_CARD_CLASS[verdict]}`}
     >
-      <p className="font-display text-3xl sm:text-4xl">{title}</p>
-      <p className="mt-1 text-sm opacity-90">{line}</p>
+      <p className="font-display text-3xl sm:text-4xl">{KIOSK_COPY.verdicts[verdict].banner}</p>
+      <p className="mt-1 text-sm opacity-90">{KIOSK_COPY.verdicts.disclaimer}</p>
     </div>
   );
 }
