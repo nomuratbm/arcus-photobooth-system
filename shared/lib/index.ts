@@ -8,6 +8,7 @@ export {
   isVerdict,
 } from "./types.js";
 export type {
+  AwsSendClient,
   DdbSendClient,
   ErrorCode,
   Face,
@@ -21,6 +22,7 @@ export type {
   PhotoSessionItem,
   PhotoStatus,
   Point,
+  S3SendClient,
   SetStatusOptions,
   SetStatusResult,
   SetStatusTransition,
@@ -39,6 +41,7 @@ export {
   ALLOWED_PREVIOUS_STATUSES,
   getDynamoDBDocumentClient,
   getSessionItem,
+  isConditionalCheckFailedError,
   resetDynamoDBClient,
   setStatus,
 } from "./set-status.js";

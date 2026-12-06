@@ -183,6 +183,56 @@ describe("notify-kiosk", () => {
       });
     });
 
+    it("reads the session with ConsistentRead: true before posting to the connection", async () => {
+      const getCommands: GetCommand[] = [];
+      const ddbClient: DdbSendClient = {
+        async send(command: unknown) {
+          if (command instanceof GetCommand) {
+            getCommands.push(command);
+            return {
+              Item: {
+                photoId: PHOTO_ID,
+                connectionId: "conn-consistent-1",
+                status: "done",
+                verdict: "nice",
+                ttl: 1_800_000_000,
+              },
+            };
+          }
+          throw new Error("Unexpected DynamoDB command");
+        },
+      };
+      const wsClient: WsSendClient = {
+        async send() {
+          return {};
+        },
+      };
+
+      const result = await notifyKiosk({
+        tableName: TABLE,
+        wsEndpoint: WS_ENDPOINT,
+        photoId: PHOTO_ID,
+        message: {
+          status: "done",
+          key: `final/${PHOTO_ID}.jpg`,
+          verdict: "nice",
+        },
+        ddbClient,
+        wsClient,
+      });
+
+      expect(result).toEqual({
+        delivered: true,
+        connectionId: "conn-consistent-1",
+      });
+      expect(getCommands).toHaveLength(1);
+      expect(getCommands[0].input).toEqual({
+        TableName: TABLE,
+        Key: { photoId: PHOTO_ID },
+        ConsistentRead: true,
+      });
+    });
+
     it("reads the latest connectionId on each send to support mid-flight kiosk reconnects", async () => {
       let activeSession: PhotoSessionItem = {
         photoId: PHOTO_ID,

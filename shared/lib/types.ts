@@ -86,13 +86,13 @@ export interface KioskErrorMessage {
 
 export type KioskMessage = KioskDoneMessage | KioskErrorMessage;
 
-export interface DdbSendClient {
+export interface AwsSendClient {
   send(command: any): Promise<any>;
 }
 
-export interface WsSendClient {
-  send(command: any): Promise<any>;
-}
+export type DdbSendClient = AwsSendClient;
+export type WsSendClient = AwsSendClient;
+export type S3SendClient = AwsSendClient;
 
 export type SetStatusTransition =
   | { status: "processing" }

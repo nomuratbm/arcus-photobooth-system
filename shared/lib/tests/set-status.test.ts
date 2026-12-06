@@ -5,11 +5,14 @@ import {
   ALLOWED_PREVIOUS_STATUSES,
   getDynamoDBDocumentClient,
   getSessionItem,
+  isConditionalCheckFailedError,
   resetDynamoDBClient,
   setStatus,
+  type AwsSendClient,
   type DdbSendClient,
   type PhotoSessionItem,
   type PhotoStatus,
+  type S3SendClient,
   type SetStatusTransition,
 } from "../index.js";
 
@@ -637,6 +640,29 @@ describe("set-status", () => {
       ).toBeNull();
     });
 
+    it("issues a strongly consistent GetCommand in getSessionItem", async () => {
+      const captured: GetCommand[] = [];
+      const client: AwsSendClient = {
+        async send(command: unknown) {
+          if (command instanceof GetCommand) {
+            captured.push(command);
+            return {};
+          }
+          throw new Error("Unexpected DynamoDB command");
+        },
+      };
+      const s3AliasCheck: S3SendClient = client;
+
+      await getSessionItem(`  ${TABLE}  `, PHOTO_ID, s3AliasCheck);
+
+      expect(captured).toHaveLength(1);
+      expect(captured[0].input).toEqual({
+        TableName: TABLE,
+        Key: { photoId: PHOTO_ID },
+        ConsistentRead: true,
+      });
+    });
+
     it("rejects invalid tableName or photoId in getSessionItem", async () => {
       const { client } = createInMemoryDdb();
       await expect(getSessionItem("", PHOTO_ID, client)).rejects.toThrow(
@@ -657,6 +683,52 @@ describe("set-status", () => {
       const third = getDynamoDBDocumentClient();
       expect(third).not.toBe(first);
       resetDynamoDBClient();
+    });
+  });
+
+  describe("isConditionalCheckFailedError", () => {
+    it("returns true for ConditionalCheckFailedException instances", () => {
+      const err = new ConditionalCheckFailedException({
+        message: "The conditional request failed",
+        $metadata: { httpStatusCode: 400 },
+      });
+      expect(isConditionalCheckFailedError(err)).toBe(true);
+    });
+
+    it("returns true for plain objects with name ConditionalCheckFailedException", () => {
+      expect(
+        isConditionalCheckFailedError({
+          name: "ConditionalCheckFailedException",
+        }),
+      ).toBe(true);
+    });
+
+    it("returns false for other errors", () => {
+      expect(isConditionalCheckFailedError(new Error("boom"))).toBe(false);
+      expect(
+        isConditionalCheckFailedError(
+          Object.assign(new Error("throttled"), {
+            name: "ProvisionedThroughputExceededException",
+          }),
+        ),
+      ).toBe(false);
+      expect(
+        isConditionalCheckFailedError({ name: "ValidationException" }),
+      ).toBe(false);
+      expect(isConditionalCheckFailedError({})).toBe(false);
+    });
+
+    it("returns false for null and primitive values", () => {
+      expect(isConditionalCheckFailedError(null)).toBe(false);
+      expect(isConditionalCheckFailedError(undefined)).toBe(false);
+      expect(
+        isConditionalCheckFailedError("ConditionalCheckFailedException"),
+      ).toBe(false);
+      expect(isConditionalCheckFailedError(400)).toBe(false);
+      expect(isConditionalCheckFailedError(true)).toBe(false);
+      expect(
+        isConditionalCheckFailedError(Symbol("ConditionalCheckFailedException")),
+      ).toBe(false);
     });
   });
 });

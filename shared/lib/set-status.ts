@@ -69,7 +69,7 @@ function resolveNowMs(nowMs: unknown): number {
   return nowMs;
 }
 
-function isConditionalCheckFailedError(err: unknown): boolean {
+export function isConditionalCheckFailedError(err: unknown): boolean {
   if (err instanceof ConditionalCheckFailedException) {
     return true;
   }
@@ -135,6 +135,7 @@ export async function getSessionItem(
     new GetCommand({
       TableName: validTableName,
       Key: { photoId: validPhotoId },
+      ConsistentRead: true,
     }),
   );
 
