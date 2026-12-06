@@ -6,12 +6,12 @@
  * Pure hat-placement math shared by the kiosk live preview (canvas) and the
  * processing Lambda (Sharp). No browser, Node or Sharp dependencies.
  */
-import { HAT_CONFIG, type HatConfig } from './hat-config.js';
-import type { Face, HatAnchor, HatTransform, Point, Size } from './types.js';
+import { HAT_CONFIG, type HatConfig } from './hat-config';
+import type { Face, HatAnchor, HatTransform, Point, Size } from './types';
 
-export { HAT_CONFIG } from './hat-config.js';
-export type { HatConfig } from './hat-config.js';
-export type { Face, FaceBox, HatAnchor, HatTransform, Point, Size } from './types.js';
+export { HAT_CONFIG } from './hat-config';
+export type { HatConfig } from './hat-config';
+export type { Face, FaceBox, HatAnchor, HatTransform, Point, Size } from './types';
 
 const isFiniteNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 const isFinitePoint = (p: Point | undefined): p is Point =>

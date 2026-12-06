@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BoothNotice, PhotoResult } from "@/components/photo-result";
 import { CountdownOverlay } from "@/components/countdown-overlay";
+import { LiveHatOverlay } from "@/components/live-hat-overlay";
 import {
   COUNTDOWN_OPTIONS,
   COUNTDOWN_SECONDS,
@@ -81,7 +82,7 @@ function NextPhotoTimer({ seconds }: { seconds: number }) {
 }
 
 export function KioskBooth({ config }: { config: BoothConfig }) {
-  const { status: visionStatus, retry: retryVision } = useVisionLoader();
+  const { status: visionStatus, retry: retryVision, detectFaces } = useVisionLoader();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const sessionRef = useRef<{ cancel: () => void } | null>(null);
@@ -216,8 +217,12 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
             muted
             playsInline
             aria-label="Live camera"
-            className="absolute inset-0 h-full w-full -scale-x-100 object-cover"
+            className="absolute inset-0 h-full w-full object-cover"
+            style={{ transform: "scaleX(-1)" }}
           />
+          {cameraReady && !cameraError && visionStatus.kind === "ready" && (
+            <LiveHatOverlay videoRef={videoRef} detectFaces={detectFaces} />
+          )}
           {cooldownSeconds > 0 ? <NextPhotoTimer seconds={cooldownSeconds} /> : null}
           {phase.type === "countdown" ? (
             <CountdownOverlay seconds={phase.seconds} shot={phase.shot} />

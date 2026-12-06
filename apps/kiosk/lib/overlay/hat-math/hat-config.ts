@@ -1,6 +1,6 @@
 // AUTO-GENERATED from shared/hat-math — DO NOT EDIT DIRECTLY.
 // Run `npm run sync:kiosk` inside shared/hat-math to regenerate.
-import type { HatAnchor } from './types.js';
+import type { HatAnchor } from './types';
 
 /**
  * Every tunable hat-placement constant lives here.

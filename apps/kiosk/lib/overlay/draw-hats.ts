@@ -6,13 +6,13 @@ import {
   type Face,
   type HatConfig,
   type HatTransform,
-} from "./hat-math/index.js";
+} from "./hat-math/index";
 import {
   computeDisplayMapping,
   mapHatTransformToDisplay,
   prepareFaceForDisplay,
   type OverlayViewport,
-} from "./display-transform.js";
+} from "./display-transform";
 
 /**
  * Minimal structural 2D context interface so the exact same drawing module runs

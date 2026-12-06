@@ -2,7 +2,7 @@ import {
   mirrorFace,
   type Face,
   type HatTransform,
-} from "./hat-math/index.js";
+} from "./hat-math/index";
 
 export type ObjectFitMode = "cover" | "contain";
 

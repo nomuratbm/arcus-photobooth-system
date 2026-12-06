@@ -54,8 +54,11 @@ export function useVisionLoader() {
     }
   }, [attempt]);
 
-  const detectFaces = useCallback(async (frame: ImageData) => {
-    if (!detectorRef.current) throw new Error("Face detector is unavailable");
+  const detectFaces = useCallback(async (frame: ImageData | ImageBitmap) => {
+    if (!detectorRef.current) {
+      if (frame instanceof ImageBitmap) frame.close();
+      throw new Error("Face detector is unavailable");
+    }
     return detectorRef.current.detectFaces(frame);
   }, []);
 
