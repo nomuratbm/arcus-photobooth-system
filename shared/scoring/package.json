@@ -1,0 +1,26 @@
+{
+  "name": "@arcus/scoring",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pure TypeScript smile ratio, face aggregation, verdict and threshold configuration shared by the kiosk and AWS Lambda services",
+  "type": "module",
+  "main": "index.ts",
+  "types": "index.ts",
+  "exports": {
+    ".": {
+      "types": "./index.ts",
+      "default": "./index.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}
