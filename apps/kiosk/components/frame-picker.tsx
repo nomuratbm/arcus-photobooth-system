@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -10,10 +11,19 @@ type CameraChoice = {
   label: string;
 };
 
-// Placeholders until the real Nice and Naughty frames are ready.
 const POSSIBLE_FRAMES = [
-  { id: "nice", label: "Nice list", ringClass: "ring-nice", tiltClass: "-rotate-2" },
-  { id: "naughty", label: "Naughty list", ringClass: "ring-naughty", tiltClass: "rotate-2" },
+  {
+    id: "nice",
+    label: "Nice list",
+    src: "/frames/default/nice.png",
+    tiltClass: "-rotate-2",
+  },
+  {
+    id: "naughty",
+    label: "Naughty list",
+    src: "/frames/default/naughty.png",
+    tiltClass: "rotate-2",
+  },
 ];
 
 function preloadCameraBooth() {
@@ -93,10 +103,14 @@ export function FramePicker() {
             key={frame.id}
             className={`rounded-xl bg-paper p-3 pb-4 text-ink shadow-2xl ${frame.tiltClass}`}
           >
-            <div
-              className={`candy grid aspect-[3/4] w-full place-items-center rounded-md ring-4 ring-inset ${frame.ringClass}`}
-            >
-              <span className="text-sm text-ink/50">Frame preview</span>
+            <div className="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-ink/5">
+              <Image
+                src={frame.src}
+                alt={`${frame.label} frame preview`}
+                fill
+                sizes="220px"
+                className="object-contain"
+              />
             </div>
             <figcaption className="font-display mt-3 text-center text-3xl">{frame.label}</figcaption>
           </figure>
