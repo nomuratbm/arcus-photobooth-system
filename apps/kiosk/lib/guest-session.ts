@@ -10,12 +10,12 @@ export const COUNTDOWN_SECONDS = 5;
 export const COUNTDOWN_OPTIONS: readonly number[] = [5, 10];
 
 /**
- * The Bedrock background-removal model allows 1 request per minute. Within a
- * session the three shots still run back-to-back (5s countdown each); the
- * cooldown only gates the START of the next session, measured from the last
- * uploaded shot, so consecutive sessions don't stack up invocations.
+ * Courtesy gap between sessions, measured from the last uploaded shot. The
+ * three shots of a session still run back-to-back (5s countdown each); the gap
+ * only delays the START of the next session so the previous guest can collect
+ * their photo before the booth opens again.
  */
-export const SESSION_COOLDOWN_SECONDS = 60;
+export const SESSION_COOLDOWN_SECONDS = 10;
 
 const LAST_SHOT_KEY = "arcus.lastShotAt";
 
@@ -29,9 +29,8 @@ function markShotNow() {
 }
 
 /**
- * Seconds left before the next session may start without hitting the 1/min
- * rate limit. Persisted in localStorage so reloads and fresh sessions on the
- * same kiosk honour the previous shot's cooldown.
+ * Seconds left before the next session may start. Persisted in localStorage so
+ * reloads and fresh sessions on the same kiosk honour the previous shot's gap.
  */
 export function secondsUntilNextSessionAllowed(): number {
   const elapsed = (Date.now() - lastShotAt()) / 1000;
