@@ -2,6 +2,9 @@ const assets = [
   { name: "opencv-5.1.0.js", bytes: 15855937 },
   { name: "face_detection_yunet_2023mar.onnx", bytes: 232589 },
 ];
+const detectionMaxEdge = 640;
+const confidenceThreshold = 0.85;
+const nmsThreshold = 0.3;
 
 async function loadAssets() {
   const total = assets.reduce((sum, asset) => sum + asset.bytes, 0);
@@ -53,12 +56,58 @@ async function loadAssets() {
 
   const modelBytes = new Uint8Array(await new Blob(model).arrayBuffer());
   cv.FS_createDataFile("/", assets[1].name, modelBytes, true, false, false);
-  // Construct once to verify that the pinned model can be opened by this build.
   const detector = new cv.FaceDetectorYN(
-    `/${assets[1].name}`, "", new cv.Size(320, 320), 0.9, 0.3, 5000,
+    `/${assets[1].name}`, "", new cv.Size(320, 320),
+    confidenceThreshold, nmsThreshold, 5000,
   );
-  detector.delete();
   self.postMessage({ kind: "ready" });
+  return { cv, detector };
 }
 
-loadAssets().catch(() => self.postMessage({ kind: "error" }));
+function detect({ cv, detector }, frame) {
+  const scale = Math.min(1, detectionMaxEdge / Math.max(frame.width, frame.height));
+  const width = Math.max(1, Math.round(frame.width * scale));
+  const height = Math.max(1, Math.round(frame.height * scale));
+  const size = new cv.Size(width, height);
+  const mats = [];
+
+  try {
+    const rgba = cv.matFromImageData(frame);
+    mats.push(rgba);
+    let input = rgba;
+    if (width !== frame.width || height !== frame.height) {
+      input = new cv.Mat();
+      mats.push(input);
+      cv.resize(rgba, input, size, 0, 0, cv.INTER_AREA);
+    }
+
+    const bgr = new cv.Mat();
+    mats.push(bgr);
+    cv.cvtColor(input, bgr, cv.COLOR_RGBA2BGR);
+
+    const faces = new cv.Mat();
+    mats.push(faces);
+    detector.setInputSize(size);
+    detector.detect(bgr, faces);
+
+    // Copy the rows out of WASM memory before deleting the output Mat.
+    const rows = faces.rows === 0 ? new Float32Array() : faces.data32F.slice();
+    return { width, height, rows };
+  } finally {
+    for (const mat of mats) mat.delete();
+  }
+}
+
+const runtime = loadAssets();
+runtime.catch(() => self.postMessage({ kind: "error" }));
+
+self.onmessage = async ({ data }) => {
+  if (data?.kind !== "detect") return;
+  const { id, frame } = data;
+  try {
+    const result = detect(await runtime, frame);
+    self.postMessage({ kind: "faces", id, ...result }, [result.rows.buffer]);
+  } catch {
+    self.postMessage({ kind: "detection-error", id });
+  }
+};

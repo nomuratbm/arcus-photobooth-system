@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createFaceDetector } from "./detect-faces";
 
 type VisionStatus =
   | { kind: "download"; percent: number }
@@ -24,31 +25,44 @@ function readStatus(message: unknown): VisionStatus | undefined {
 export function useVisionLoader() {
   const [status, setStatus] = useState<VisionStatus>({ kind: "download", percent: 0 });
   const [attempt, setAttempt] = useState(0);
+  const detectorRef = useRef<ReturnType<typeof createFaceDetector> | null>(null);
 
   useEffect(() => {
-    let worker: Worker | undefined;
     try {
-      worker = new Worker("/vision/loader.js");
+      const worker = new Worker("/vision/loader.js");
+      const detector = createFaceDetector(worker);
+      detectorRef.current = detector;
+
+      function closeDetector() {
+        detectorRef.current = null;
+        detector.dispose();
+      }
+
       worker.onmessage = (event: MessageEvent<unknown>) => {
         const next = readStatus(event.data);
         if (next) setStatus(next);
-        if (next?.kind === "error") worker?.terminate();
+        if (next?.kind === "error") closeDetector();
       };
       worker.onerror = () => {
         setStatus({ kind: "error" });
-        worker?.terminate();
+        closeDetector();
       };
+      return closeDetector;
     } catch {
       const timer = window.setTimeout(() => setStatus({ kind: "error" }), 0);
       return () => window.clearTimeout(timer);
     }
-    return () => worker?.terminate();
   }, [attempt]);
+
+  const detectFaces = useCallback(async (frame: ImageData) => {
+    if (!detectorRef.current) throw new Error("Face detector is unavailable");
+    return detectorRef.current.detectFaces(frame);
+  }, []);
 
   function retry() {
     setStatus({ kind: "download", percent: 0 });
     setAttempt((previous) => previous + 1);
   }
 
-  return { status, retry };
+  return { status, retry, detectFaces };
 }
