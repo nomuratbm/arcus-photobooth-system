@@ -1,0 +1,6 @@
+# Byte-exact vendored assets. core.autocrlf must never rewrite these: the kiosk
+# vision worker verifies the downloaded script length against a hardcoded byte
+# count (apps/kiosk/public/vision/loader.js), so an LF->CRLF checkout silently
+# breaks live face detection with "Unexpected size for opencv-5.1.0.js".
+apps/kiosk/public/vision/opencv-5.1.0.js binary
+apps/kiosk/public/vision/face_detection_yunet_2023mar.onnx binary

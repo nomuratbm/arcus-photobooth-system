@@ -27,29 +27,53 @@ async function loadAssets() {
   let lastPercent = 0;
 
   const downloads = await Promise.all(assets.map(async ({ name, bytes }) => {
-    const response = await fetch(name, { cache: "force-cache" });
-    if (!response.ok || !response.body) {
-      throw new Error(`Unable to load ${name} (HTTP ${response.status})`);
-    }
-
-    const reader = response.body.getReader();
-    const chunks = [];
-    let size = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      size += value.byteLength;
-      loaded += value.byteLength;
+    let credited = 0;
+    const report = (size) => {
+      loaded += size - credited;
+      credited = size;
       const percent = Math.min(100, Math.floor((loaded / total) * 100));
       if (percent !== lastPercent) {
         lastPercent = percent;
         self.postMessage({ kind: "download", percent });
       }
-    }
+    };
 
-    if (size !== bytes) throw new Error(`Unexpected size for ${name}`);
-    return chunks;
+    const attempt = async (cache) => {
+      loaded -= credited;
+      credited = 0;
+      const response = await fetch(name, { cache });
+      if (!response.ok || !response.body) {
+        throw new Error(`Unable to load ${name} (HTTP ${response.status})`);
+      }
+
+      const reader = response.body.getReader();
+      const chunks = [];
+      let size = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        size += value.byteLength;
+        report(size);
+      }
+
+      if (size !== bytes) {
+        throw new Error(
+          `Unexpected size for ${name}: expected ${bytes} bytes, received ${size}. ` +
+            "A line-ending-converted checkout changes the byte length; see .gitattributes.",
+        );
+      }
+      return chunks;
+    };
+
+    try {
+      // force-cache keeps repeat booth starts fast, but these assets are served
+      // immutable, so a cache entry written from a mangled or older copy would
+      // fail the size check forever; revalidate once before giving up.
+      return await attempt("force-cache");
+    } catch {
+      return await attempt("reload");
+    }
   }));
 
   self.postMessage({ kind: "initializing" });
