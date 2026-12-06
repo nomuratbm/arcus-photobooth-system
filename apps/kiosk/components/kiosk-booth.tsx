@@ -13,6 +13,7 @@ import {
 } from "@/lib/guest-session";
 import { SHOT_COUNT } from "@/lib/contracts";
 import type { BoothConfig } from "@/lib/contracts";
+import { useVisionLoader } from "@/lib/vision/use-vision-loader";
 
 const boothHeader = (
   <header className="flex shrink-0 items-center justify-between">
@@ -80,6 +81,7 @@ function NextPhotoTimer({ seconds }: { seconds: number }) {
 }
 
 export function KioskBooth({ config }: { config: BoothConfig }) {
+  const { status: visionStatus, retry: retryVision } = useVisionLoader();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const sessionRef = useRef<{ cancel: () => void } | null>(null);
@@ -236,6 +238,22 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
         </section>
 
         <aside className="flex flex-col gap-6">
+          {visionStatus.kind !== "ready" && (
+            <div className="text-sm text-paper/80">
+              <p role="status">
+                {visionStatus.kind === "download"
+                  ? `Downloading face detection… ${visionStatus.percent}%`
+                  : visionStatus.kind === "initializing"
+                    ? "Starting face detection…"
+                    : "Face detection could not load."}
+              </p>
+              {visionStatus.kind === "error" && (
+                <button type="button" className="underline" onClick={retryVision}>
+                  Retry face detection
+                </button>
+              )}
+            </div>
+          )}
           <div className="flex flex-col items-center gap-2">
             <span className="text-xs tracking-wide text-paper/70 uppercase">Countdown</span>
             <div className="flex gap-2" role="group" aria-label="Seconds per photo">
