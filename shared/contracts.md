@@ -150,3 +150,35 @@ Drawing:
   Hats that extend past the image edge are cropped to the visible part before compositing.
 
 Hat asset: `assets/hats/santa.png` (818×671, transparent), with the fur brim centred along the bottom. Frames are 1200×1600 transparent PNGs.
+
+---
+
+## 7. Smile Scoring (`shared/scoring`)
+
+`computeSmileRatio(face)` measures relative smile width for one `Face` in pixel coordinates, and `aggregateRatio(faces)` combines ratios across multiple faces. Both are pure TypeScript functions with no browser, DOM, AWS SDK, or Lambda runtime dependencies.
+
+### Smile ratio formula
+
+```text
+smileRatio = distance(mouthLeft, mouthRight) / distance(leftEye, rightEye)
+```
+
+where `mouthLeft` and `mouthRight` are the left and right mouth corners (as seen in the image), `leftEye` and `rightEye` are the left and right eye centres, and `distance(A, B)` is Euclidean distance in pixels:
+
+```text
+distance(A, B) = sqrt((Bx - Ax)^2 + (By - Ay)^2)
+```
+
+- **Coordinates and units**: All landmark coordinates are expressed in pixels. Because both the numerator (mouth corner distance) and denominator (eye distance) share the same pixel unit, `smileRatio` is **dimensionless**.
+- **Relative measurement**: Dividing by `distance(leftEye, rightEye)` normalizes for camera distance and image scale, so `smileRatio` represents relative mouth width rather than absolute mouth size.
+- **Invalid or unusable measurements**: Faces with missing landmarks, non-finite coordinates, invalid `Face` structure, or zero/non-positive eye distance return `null` instead of producing a misleading ratio.
+
+### Multi-face aggregation
+
+```text
+aggregateRatio = sum(usableFaceRatios) / numberOfUsableFaces
+```
+
+- Uses the **arithmetic mean** across all usable faces (`computeSmileRatio(face) !== null`).
+- Invalid or unusable faces are excluded from both the sum and the denominator (never treated as `0`).
+- Empty inputs or arrays with zero usable faces return `null`.
