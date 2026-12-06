@@ -8,11 +8,9 @@ The kiosk serves OpenCV.js 5.1.0 and the YuNet ONNX model from its own origin. O
 
 | Screenshot | What it shows |
 | --- | --- |
-| `01-first-load-progress.png` | The camera preview remains visible while the status reports “Downloading face detection… 5%.” |
-| `02-preview-ready.png` | The normal camera view after loading, with the progress message cleared. |
-| `03-firefox-cache-hit.png` | Firefox DevTools shows `cached` in the Transferred column for both the OpenCV.js file and the YuNet model. |
-
-The screenshots were shown in chat. The filenames above are the intended names for attaching the originals to the PR.
+| [01-first-load-progress.png](01-first-load-progress.png) | The camera preview remains visible while the status reports “Downloading face detection… 5%.” |
+| [02-preview-ready.png](02-preview-ready.png) | The normal camera view after loading, with the progress message cleared. |
+| [03-firefox-cache-hit.png](03-firefox-cache-hit.png) | Firefox DevTools shows `cached` in the Transferred column for both the OpenCV.js file and the YuNet model. |
 
 ## Merge risk
 
