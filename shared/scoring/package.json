@@ -2,7 +2,7 @@
   "name": "@arcus/scoring",
   "version": "1.0.0",
   "private": true,
-  "description": "Pure TypeScript smile ratio scoring and face aggregation shared by the kiosk and AWS Lambda services",
+  "description": "Pure TypeScript smile ratio, face aggregation, verdict and threshold configuration shared by the kiosk and AWS Lambda services",
   "type": "module",
   "main": "index.ts",
   "types": "index.ts",

@@ -11,7 +11,9 @@
     "index.ts",
     "types.ts",
     "computeSmileRatio.ts",
-    "aggregateRatio.ts"
+    "aggregateRatio.ts",
+    "config.ts",
+    "verdictFor.ts"
   ],
   "exclude": [
     "node_modules",

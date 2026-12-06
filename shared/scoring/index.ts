@@ -12,7 +12,18 @@ export type {
   Point,
   Point2D,
   SmileLandmarks,
+  ScoringConfig,
+  Verdict,
 } from './types.js';
 
 export { computeSmileRatio, distance2D } from './computeSmileRatio.js';
 export { aggregateRatio } from './aggregateRatio.js';
+
+export {
+  SCORING_CONFIG,
+  SMILE_THRESHOLD,
+  validateScoringConfig,
+  validateSmileThreshold,
+} from './config.js';
+
+export { verdictFor } from './verdictFor.js';
