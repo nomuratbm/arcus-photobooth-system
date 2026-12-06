@@ -1,14 +1,14 @@
-import {
-  ConditionalCheckFailedException,
-  DynamoDBClient,
-} from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import {
   buildRawPhotoKey,
   validatePhotoId,
 } from "../../../shared/lib/photo-id.js";
+import {
+  getDynamoDBDocumentClient,
+  isConditionalCheckFailedError,
+} from "../../../shared/lib/set-status.js";
 import type {
   DdbSendClient,
   ErrorCode,
@@ -65,7 +65,6 @@ type ParsedBodyResult =
   | { ok: false; reason: "invalid" | "oversized" };
 
 let s3Client: S3Client | undefined;
-let ddbDocClient: DynamoDBDocumentClient | undefined;
 
 function getS3Client(inject?: S3Client): S3Client {
   if (inject) return inject;
@@ -75,16 +74,6 @@ function getS3Client(inject?: S3Client): S3Client {
     });
   }
   return s3Client;
-}
-
-function getDdbClient(inject?: DdbSendClient): DdbSendClient {
-  if (inject) return inject;
-  if (!ddbDocClient) {
-    ddbDocClient = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
-      marshallOptions: { removeUndefinedValues: true },
-    });
-  }
-  return ddbDocClient;
 }
 
 function getCorsHeaders(origin: string | null): Record<string, string> {
@@ -193,17 +182,6 @@ function parseBody(event: PresignEvent | null | undefined): ParsedBodyResult {
   }
 }
 
-function isConditionalCheckFailedError(err: unknown): boolean {
-  if (err instanceof ConditionalCheckFailedException) {
-    return true;
-  }
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    (err as { name?: unknown }).name === "ConditionalCheckFailedException"
-  );
-}
-
 export async function handler(
   event: PresignEvent,
   _context?: unknown,
@@ -297,7 +275,7 @@ export async function handler(
 
   const nowMs = deps.nowMs ?? Date.now();
   const nowSec = Math.floor(nowMs / 1000);
-  const ddb = getDdbClient(deps.ddbClient);
+  const ddb = deps.ddbClient ?? getDynamoDBDocumentClient();
 
   try {
     await ddb.send(

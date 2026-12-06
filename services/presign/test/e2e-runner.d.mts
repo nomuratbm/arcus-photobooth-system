@@ -40,6 +40,7 @@ export function executeE2E(
 export interface ExecuteNegativeCasesOptions {
   wsUrl?: string;
   presignUrl?: string;
+  expiredPhotoId?: string;
   timeoutMs?: unknown;
   log?: (msg: string) => void;
 }
@@ -47,7 +48,12 @@ export interface ExecuteNegativeCasesOptions {
 export interface ExecuteNegativeCasesResult {
   passed: number;
   durationMs: number;
-  results: Array<{ name: string; status: number; code: string }>;
+  results: Array<{
+    name: string;
+    status: number;
+    code: string;
+    message: string;
+  }>;
 }
 
 export function executeNegativeCases(

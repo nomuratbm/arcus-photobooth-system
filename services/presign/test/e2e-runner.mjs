@@ -51,6 +51,64 @@ function validateTimeout(timeoutMs) {
   return timeoutNum;
 }
 
+function decodeAndVerifyJpeg(bytes, label) {
+  if (!bytes || bytes.length === 0) {
+    throw new Error(label + " is empty");
+  }
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+    throw new Error(label + " does not have JPEG signature");
+  }
+
+  let decoded;
+  try {
+    decoded = jpeg.decode(bytes);
+  } catch (err) {
+    throw new Error(label + " cannot be decoded as a valid JPEG: " + err.message);
+  }
+  if (!decoded || decoded.width <= 0 || decoded.height <= 0) {
+    throw new Error(label + " does not have valid dimensions");
+  }
+  return decoded;
+}
+
+function createDeadline(timeoutMs, onAbort) {
+  const timeoutNum = validateTimeout(timeoutMs);
+  const start = Date.now();
+  const abortController = new AbortController();
+  const { signal } = abortController;
+  let timedOut = false;
+  let timer;
+
+  if (typeof onAbort === "function") {
+    signal.addEventListener("abort", onAbort, { once: true });
+  }
+
+  const timeoutPromise = new Promise((_, rej) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      const err = new Error("Overall timeout after " + timeoutNum + "ms");
+      abortController.abort(err);
+      rej(err);
+    }, timeoutNum);
+  });
+  timeoutPromise.catch(() => {});
+
+  return {
+    signal,
+    timeoutPromise,
+    isTimedOut: () => timedOut || signal.aborted || Date.now() - start >= timeoutNum,
+    cleanup: () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
+      if (typeof onAbort === "function") {
+        signal.removeEventListener("abort", onAbort);
+      }
+    },
+  };
+}
+
 export async function executeE2E({
   wsUrl,
   presignUrl,
@@ -69,19 +127,7 @@ export async function executeE2E({
   const timeoutNum = validateTimeout(timeoutMs);
 
   const bytes = imageBytes || readFileSync(imagePath);
-  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
-    throw new Error("TEST_IMAGE_PATH does not appear to be a JPEG file");
-  }
-
-  let decodedInput;
-  try {
-    decodedInput = jpeg.decode(bytes);
-  } catch (err) {
-    throw new Error("TEST_IMAGE_PATH cannot be decoded as a valid JPEG: " + err.message);
-  }
-  if (!decodedInput || decodedInput.width <= 0 || decodedInput.height <= 0) {
-    throw new Error("TEST_IMAGE_PATH does not have valid dimensions");
-  }
+  const decodedInput = decodeAndVerifyJpeg(bytes, "TEST_IMAGE_PATH");
 
   log(
     "Loaded test image: " +
@@ -100,22 +146,18 @@ export async function executeE2E({
 
   const timings = { start: Date.now() };
   let ws;
-  let timeoutTimer;
   let isCleaningUp = false;
 
-  const abortController = new AbortController();
-  const { signal } = abortController;
+  const deadline = createDeadline(timeoutNum, () => {
+    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+      try {
+        ws.terminate();
+      } catch {}
+    }
+  });
+  const { signal, timeoutPromise } = deadline;
 
   try {
-    const timeoutPromise = new Promise((_, rej) => {
-      timeoutTimer = setTimeout(() => {
-        const err = new Error("Overall timeout after " + timeoutNum + "ms");
-        abortController.abort(err);
-        rej(err);
-      }, timeoutNum);
-    });
-    timeoutPromise.catch(() => {});
-
     let wsOpenResolve, wsOpenReject;
     const wsOpenPromise = new Promise((res, rej) => {
       wsOpenResolve = res;
@@ -129,14 +171,6 @@ export async function executeE2E({
       wsResultReject = rej;
     });
     wsResultPromise.catch(() => {});
-
-    signal.addEventListener("abort", () => {
-      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
-        try {
-          ws.terminate();
-        } catch {}
-      }
-    });
 
     ws = new WebSocket(buildWsConnectUrl(wsUrl, photoId));
 
@@ -290,27 +324,11 @@ export async function executeE2E({
     }
 
     const imgBuf = Buffer.from(await imgRes.arrayBuffer());
-    if (imgBuf.length === 0) {
-      throw new Error("Final image is empty");
-    }
-
-    if (imgBuf.length < 4 || imgBuf[0] !== 0xff || imgBuf[1] !== 0xd8 || imgBuf[2] !== 0xff) {
-      throw new Error("Final image does not have JPEG signature");
-    }
-
-    let decodedFinal;
-    try {
-      decodedFinal = jpeg.decode(imgBuf);
-    } catch (err) {
-      throw new Error("Final image cannot be decoded as a valid JPEG: " + err.message);
-    }
-    if (!decodedFinal || decodedFinal.width <= 0 || decodedFinal.height <= 0) {
-      throw new Error("Final image does not have valid dimensions");
-    }
+    const decodedFinal = decodeAndVerifyJpeg(imgBuf, "Final image");
 
     timings.end = Date.now();
 
-    if (timings.end - timings.start >= timeoutNum || signal.aborted) {
+    if (deadline.isTimedOut()) {
       throw new Error("Overall timeout after " + timeoutNum + "ms");
     }
 
@@ -337,13 +355,13 @@ export async function executeE2E({
 
     return { photoId, key: result.key, verdict: result.verdict, timings };
   } catch (err) {
-    if (signal.aborted) {
+    if (deadline.isTimedOut()) {
       throw new Error("Overall timeout after " + timeoutNum + "ms");
     }
     throw err;
   } finally {
     isCleaningUp = true;
-    if (timeoutTimer) clearTimeout(timeoutTimer);
+    deadline.cleanup();
     if (ws && ws.readyState !== WebSocket.CLOSED) {
       try {
         ws.terminate();
@@ -355,6 +373,7 @@ export async function executeE2E({
 export async function executeNegativeCases({
   wsUrl,
   presignUrl,
+  expiredPhotoId,
   timeoutMs = 30000,
   log = console.log,
 } = {}) {
@@ -364,27 +383,16 @@ export async function executeNegativeCases({
 
   const timeoutNum = validateTimeout(timeoutMs);
   const start = Date.now();
-  const abortController = new AbortController();
-  const { signal } = abortController;
   const openSockets = new Set();
-  let timeoutTimer;
 
-  const timeoutPromise = new Promise((_, rej) => {
-    timeoutTimer = setTimeout(() => {
-      const err = new Error("Overall timeout after " + timeoutNum + "ms");
-      abortController.abort(err);
-      rej(err);
-    }, timeoutNum);
-  });
-  timeoutPromise.catch(() => {});
-
-  signal.addEventListener("abort", () => {
+  const deadline = createDeadline(timeoutNum, () => {
     for (const sock of openSockets) {
       try {
         sock.terminate();
       } catch {}
     }
   });
+  const { signal, timeoutPromise } = deadline;
 
   async function openSocket(photoId) {
     const sock = new WebSocket(buildWsConnectUrl(wsUrl, photoId));
@@ -448,7 +456,7 @@ export async function executeNegativeCases({
           ")"
       );
     }
-    if (!body || body.code !== expectedCode) {
+    if (!body || typeof body !== "object" || body.code !== expectedCode) {
       throw new Error(
         label +
           ": expected error code " +
@@ -457,8 +465,20 @@ export async function executeNegativeCases({
           String(body && body.code)
       );
     }
+    if (typeof body.message !== "string" || body.message.trim().length === 0) {
+      throw new Error(
+        label +
+          ": expected non-empty error message, got " +
+          JSON.stringify(body.message)
+      );
+    }
     log("Negative case PASSED [" + label + "]: HTTP " + res.status + " " + body.code);
-    return { name: label, status: res.status, code: body.code };
+    return {
+      name: label,
+      status: res.status,
+      code: body.code,
+      message: body.message,
+    };
   }
 
   try {
@@ -514,20 +534,37 @@ export async function executeNegativeCases({
       )
     );
 
+    if (expiredPhotoId !== undefined) {
+      if (typeof expiredPhotoId !== "string" || expiredPhotoId.trim().length === 0) {
+        throw new Error("expiredPhotoId must be a non-empty string when provided");
+      }
+      results.push(
+        await postExpectError(
+          "expired_session",
+          {
+            photoId: expiredPhotoId,
+            analysis: buildFixtureAnalysis(REF_WIDTH, REF_HEIGHT),
+          },
+          400,
+          "INVALID_ANALYSIS"
+        )
+      );
+    }
+
     const durationMs = Date.now() - start;
-    if (durationMs >= timeoutNum || signal.aborted) {
+    if (deadline.isTimedOut()) {
       throw new Error("Overall timeout after " + timeoutNum + "ms");
     }
 
     log("All negative E2E cases PASSED (" + results.length + " cases, " + durationMs + "ms)");
     return { passed: results.length, durationMs, results };
   } catch (err) {
-    if (signal.aborted) {
+    if (deadline.isTimedOut()) {
       throw new Error("Overall timeout after " + timeoutNum + "ms");
     }
     throw err;
   } finally {
-    if (timeoutTimer) clearTimeout(timeoutTimer);
+    deadline.cleanup();
     for (const sock of openSockets) {
       try {
         sock.terminate();
@@ -544,6 +581,7 @@ async function run() {
   const imagePath = process.env.TEST_IMAGE_PATH;
   const rawTimeout = process.env.TEST_TIMEOUT_MS;
   const skipNegative = process.env.SKIP_NEGATIVE_E2E === "1";
+  const expiredPhotoId = process.env.EXPIRED_PHOTO_ID?.trim() || undefined;
 
   const missing = [];
   if (!wsUrl) missing.push("WS_URL");
@@ -563,6 +601,7 @@ async function run() {
     console.error("Optional:");
     console.error("  TEST_TIMEOUT_MS   - Overall timeout (default: 60000)");
     console.error("  SKIP_NEGATIVE_E2E - Set to 1 to skip negative cases");
+    console.error("  EXPIRED_PHOTO_ID  - Expired session photoId for expired_session negative check");
     process.exit(1);
   }
 
@@ -586,6 +625,7 @@ async function run() {
       negative = await executeNegativeCases({
         wsUrl,
         presignUrl,
+        expiredPhotoId,
         timeoutMs,
       });
     }

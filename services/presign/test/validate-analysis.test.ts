@@ -3,17 +3,13 @@ import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  MAX_BOX_OVERHANG_RATIO,
+  MAX_BOX_SCALE,
   MAX_FACES,
   MAX_IMAGE_DIMENSION,
   validateAnalysis,
 } from "../src/validate-analysis.js";
-import {
-  SCORING_CONFIG,
-  SMILE_THRESHOLD,
-  validateScoringConfig,
-  validateSmileThreshold,
-  verdictFor,
-} from "../src/scoring-adapter.js";
+import { SCORING_CONFIG, verdictFor } from "../../../shared/scoring/index.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const GUEST_SAMPLE_PATH = join(
@@ -49,51 +45,6 @@ function makeAnalysis(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
-
-describe("scoring-adapter", () => {
-  it("matches shared/scoring threshold and verdict semantics", () => {
-    expect(SCORING_CONFIG.smileThreshold).toBe(0.72);
-    expect(SMILE_THRESHOLD).toBe(0.72);
-    expect(Object.isFrozen(SCORING_CONFIG)).toBe(true);
-
-    expect(verdictFor(0.72)).toBe("nice");
-    expect(verdictFor(1.06)).toBe("nice");
-    expect(verdictFor(0.719999)).toBe("naughty");
-    expect(verdictFor(0)).toBe("naughty");
-
-    expect(verdictFor(-0.01)).toBeNull();
-    expect(verdictFor(Number.NaN)).toBeNull();
-    expect(verdictFor(Number.POSITIVE_INFINITY)).toBeNull();
-    expect(verdictFor(null)).toBeNull();
-    expect(verdictFor(undefined)).toBeNull();
-
-    expect(verdictFor(0.6, 0.5)).toBe("nice");
-    expect(verdictFor(0.4, { smileThreshold: 0.5 })).toBe("naughty");
-  });
-
-  it("validates threshold and config overrides", () => {
-    expect(validateSmileThreshold()).toBe(0.72);
-    expect(validateSmileThreshold(0.85)).toBe(0.85);
-    expect(() => validateSmileThreshold(0)).toThrow(RangeError);
-    expect(() => validateSmileThreshold(-1)).toThrow(RangeError);
-    expect(() => validateSmileThreshold(Number.NaN)).toThrow(RangeError);
-    expect(() => validateSmileThreshold(Number.POSITIVE_INFINITY)).toThrow(
-      RangeError,
-    );
-
-    expect(validateScoringConfig()).toEqual({ smileThreshold: 0.72 });
-    expect(validateScoringConfig({})).toEqual({ smileThreshold: 0.72 });
-    expect(validateScoringConfig({ smileThreshold: 0.9 })).toEqual({
-      smileThreshold: 0.9,
-    });
-    expect(() =>
-      validateScoringConfig(null as unknown as Record<string, never>),
-    ).toThrow(RangeError);
-    expect(() =>
-      validateScoringConfig([] as unknown as Record<string, never>),
-    ).toThrow(RangeError);
-  });
-});
 
 describe("validateAnalysis", () => {
   it("accepts a valid 1-face analysis and derives nice verdict", () => {
@@ -186,7 +137,7 @@ describe("validateAnalysis", () => {
     }
   });
 
-  it("allows slight bounding box overhang when all 5 landmarks lie inside the image", () => {
+  it("allows slight bounding box overhang on all 4 edges when all 5 landmarks lie inside the image", () => {
     const topLeftOverhang = validateAnalysis(
       makeAnalysis({
         faces: [
@@ -218,6 +169,63 @@ describe("validateAnalysis", () => {
       }),
     );
     expect(bottomRightOverhang.ok).toBe(true);
+
+    const allFourEdgesOverhang = validateAnalysis(
+      makeAnalysis({
+        faces: [
+          makeFace({
+            box: { x: -40, y: -50, width: 896 + 80, height: 1200 + 100 },
+          }),
+        ],
+      }),
+    );
+    expect(allFourEdgesOverhang.ok).toBe(true);
+
+    const exactBoundaryOverhang = validateAnalysis(
+      makeAnalysis({
+        faces: [
+          makeFace({
+            box: {
+              x: -896 * MAX_BOX_OVERHANG_RATIO,
+              y: -1200 * MAX_BOX_OVERHANG_RATIO,
+              width: 896 * MAX_BOX_SCALE,
+              height: 1200 * MAX_BOX_SCALE,
+            },
+          }),
+        ],
+      }),
+    );
+    expect(exactBoundaryOverhang.ok).toBe(true);
+  });
+
+  it("rejects huge, oversized, and excessively overhanging bounding boxes", () => {
+    expect(MAX_BOX_SCALE).toBe(1.5);
+    expect(MAX_BOX_OVERHANG_RATIO).toBe(0.5);
+
+    const unboundedBoxes = [
+      { x: 100, y: 100, width: 1e9, height: 250 },
+      { x: 100, y: 100, width: 200, height: 1e9 },
+      { x: 0, y: 0, width: 896 * 2, height: 250 },
+      { x: 0, y: 0, width: 200, height: 1200 * 2 },
+      { x: 0, y: 0, width: 896 * MAX_BOX_SCALE + 1, height: 250 },
+      { x: 0, y: 0, width: 200, height: 1200 * MAX_BOX_SCALE + 1 },
+      { x: -896, y: 100, width: 1000, height: 250 },
+      { x: -896 * MAX_BOX_OVERHANG_RATIO - 1, y: 100, width: 600, height: 250 },
+      { x: 100, y: -1200, width: 200, height: 1300 },
+      { x: 100, y: -1200 * MAX_BOX_OVERHANG_RATIO - 1, width: 200, height: 800 },
+      { x: 800, y: 100, width: 896 * (1 + MAX_BOX_OVERHANG_RATIO) - 800 + 1, height: 250 },
+      { x: 100, y: 1100, width: 200, height: 1200 * (1 + MAX_BOX_OVERHANG_RATIO) - 1100 + 1 },
+    ];
+
+    for (const box of unboundedBoxes) {
+      const result = validateAnalysis(
+        makeAnalysis({ faces: [makeFace({ box })] }),
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.code).toBe("INVALID_ANALYSIS");
+      }
+    }
   });
 
   it("rejects bounding boxes completely off-image or touching only an edge", () => {
@@ -370,14 +378,23 @@ describe("validateAnalysis", () => {
     }
   });
 
-  it("derives nice vs naughty around the 0.72 threshold and supports custom verdictFn", () => {
-    const atThreshold = validateAnalysis(makeAnalysis({ smileRatio: 0.72 }));
+  it("derives nice vs naughty around SCORING_CONFIG.smileThreshold and supports custom verdictFn", () => {
+    const threshold = SCORING_CONFIG.smileThreshold;
+    const atThreshold = validateAnalysis(makeAnalysis({ smileRatio: threshold }));
+    expect(atThreshold.ok && atThreshold.verdict).toBe(verdictFor(threshold));
     expect(atThreshold.ok && atThreshold.verdict).toBe("nice");
 
     const belowThreshold = validateAnalysis(
-      makeAnalysis({ smileRatio: 0.7199 }),
+      makeAnalysis({ smileRatio: threshold - 0.0001 }),
+    );
+    expect(belowThreshold.ok && belowThreshold.verdict).toBe(
+      verdictFor(threshold - 0.0001),
     );
     expect(belowThreshold.ok && belowThreshold.verdict).toBe("naughty");
+
+    const zeroRatio = validateAnalysis(makeAnalysis({ smileRatio: 0 }));
+    expect(zeroRatio.ok && zeroRatio.verdict).toBe(verdictFor(0));
+    expect(zeroRatio.ok && zeroRatio.verdict).toBe("naughty");
 
     const customNull = validateAnalysis(makeAnalysis(), {
       verdictFn: () => null,

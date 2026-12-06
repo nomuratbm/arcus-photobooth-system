@@ -24,7 +24,7 @@ describe("e2e-runner offline behavior", () => {
   let activePhotoId: string | null = null;
   let activeVerdict: "nice" | "naughty" = "nice";
   let lastPresignBody: Record<string, unknown> | null = null;
-  const connectedPhotoIds = new Set<string>();
+  const sessions = new Map<string, { status: string; ttl: number }>();
 
   beforeAll(async () => {
     server = createServer((req, res) => {
@@ -47,6 +47,18 @@ describe("e2e-runner offline behavior", () => {
             return;
           }
 
+          if (testScenario === "negative_missing_message") {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ code: "NO_FACE" }));
+            return;
+          }
+
+          if (testScenario === "negative_empty_message") {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ code: "NO_FACE", message: "   " }));
+            return;
+          }
+
           const photoId = parsed.photoId as string;
           const validated = validateAnalysis(parsed.analysis);
           if (!validated.ok) {
@@ -60,7 +72,9 @@ describe("e2e-runner offline behavior", () => {
             return;
           }
 
-          if (!connectedPhotoIds.has(photoId)) {
+          const session = sessions.get(photoId);
+          const nowSec = Math.floor(Date.now() / 1000);
+          if (!session || session.status !== "connected" || session.ttl < nowSec) {
             res.writeHead(400, { "Content-Type": "application/json" });
             res.end(
               JSON.stringify({
@@ -196,7 +210,8 @@ describe("e2e-runner offline behavior", () => {
           testScenario === "failed_image_type" ||
           testScenario === "stalled_final_response" ||
           testScenario === "stalled_final_body" ||
-          testScenario === "corrupted_final_image"
+          testScenario === "corrupted_final_image" ||
+          testScenario === "truncated_final_image"
         ) {
           setTimeout(() => {
             if (lastClientWs && lastClientWs.readyState === 1) {
@@ -236,6 +251,11 @@ describe("e2e-runner offline behavior", () => {
           res.end(corrupted);
           return;
         }
+        if (testScenario === "truncated_final_image") {
+          res.writeHead(200, { "Content-Type": "image/jpeg" });
+          res.end(GENUINE_JPEG.subarray(0, 30));
+          return;
+        }
         res.writeHead(200, { "Content-Type": "image/jpeg" });
         res.end(GENUINE_JPEG);
       } else {
@@ -250,7 +270,10 @@ describe("e2e-runner offline behavior", () => {
       const parsedUrl = new URL(req.url || "/", `http://127.0.0.1:${port}`);
       const photoId = parsedUrl.searchParams.get("photoId");
       if (photoId) {
-        connectedPhotoIds.add(photoId);
+        sessions.set(photoId, {
+          status: "connected",
+          ttl: Math.floor(Date.now() / 1000) + 3600,
+        });
       }
       if (testScenario === "early_close") {
         setTimeout(() => {
@@ -289,7 +312,7 @@ describe("e2e-runner offline behavior", () => {
     activePhotoId = null;
     activeVerdict = "nice";
     lastPresignBody = null;
-    connectedPhotoIds.clear();
+    sessions.clear();
   });
 
   it("buildFixtureAnalysis produces valid scaled landmarks for arbitrary dimensions", () => {
@@ -372,7 +395,7 @@ describe("e2e-runner offline behavior", () => {
     ).rejects.toThrow(/Result missing valid verdict/);
   });
 
-  it("executeNegativeCases verifies NO_FACE, INVALID_ANALYSIS, and unconnected session", async () => {
+  it("executeNegativeCases verifies NO_FACE, INVALID_ANALYSIS, and unconnected session with non-empty messages", async () => {
     const summary = await executeNegativeCases({
       wsUrl: `ws://127.0.0.1:${port}`,
       presignUrl: `http://127.0.0.1:${port}/presign`,
@@ -382,10 +405,92 @@ describe("e2e-runner offline behavior", () => {
 
     expect(summary.passed).toBe(3);
     expect(summary.results).toEqual([
-      { name: "no_face", status: 400, code: "NO_FACE" },
-      { name: "malformed_analysis", status: 400, code: "INVALID_ANALYSIS" },
-      { name: "unconnected_session", status: 400, code: "INVALID_ANALYSIS" },
+      {
+        name: "no_face",
+        status: 400,
+        code: "NO_FACE",
+        message: expect.any(String),
+      },
+      {
+        name: "malformed_analysis",
+        status: 400,
+        code: "INVALID_ANALYSIS",
+        message: expect.any(String),
+      },
+      {
+        name: "unconnected_session",
+        status: 400,
+        code: "INVALID_ANALYSIS",
+        message: expect.any(String),
+      },
     ]);
+    for (const r of summary.results) {
+      expect(r.message.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it("executeNegativeCases runs expired_session when expiredPhotoId is provided", async () => {
+    const expiredPhotoId = "a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d";
+    sessions.set(expiredPhotoId, {
+      status: "connected",
+      ttl: Math.floor(Date.now() / 1000) - 60,
+    });
+
+    const summary = await executeNegativeCases({
+      wsUrl: `ws://127.0.0.1:${port}`,
+      presignUrl: `http://127.0.0.1:${port}/presign`,
+      expiredPhotoId,
+      timeoutMs: 3000,
+      log: () => {},
+    });
+
+    expect(summary.passed).toBe(4);
+    expect(summary.results[3]).toEqual({
+      name: "expired_session",
+      status: 400,
+      code: "INVALID_ANALYSIS",
+      message: expect.any(String),
+    });
+    expect(summary.results[3].message.trim().length).toBeGreaterThan(0);
+    expect(lastPresignBody?.photoId).toBe(expiredPhotoId);
+  });
+
+  it("executeNegativeCases fails when error response message is missing or empty", async () => {
+    testScenario = "negative_missing_message";
+    await expect(
+      executeNegativeCases({
+        wsUrl: `ws://127.0.0.1:${port}`,
+        presignUrl: `http://127.0.0.1:${port}/presign`,
+        timeoutMs: 3000,
+        log: () => {},
+      }),
+    ).rejects.toThrow(/expected non-empty error message/);
+
+    testScenario = "negative_empty_message";
+    await expect(
+      executeNegativeCases({
+        wsUrl: `ws://127.0.0.1:${port}`,
+        presignUrl: `http://127.0.0.1:${port}/presign`,
+        timeoutMs: 3000,
+        log: () => {},
+      }),
+    ).rejects.toThrow(/expected non-empty error message/);
+  });
+
+  it("executeNegativeCases enforces overall deadline on stalled presign", async () => {
+    testScenario = "stalled_presign";
+    const start = Date.now();
+    await expect(
+      executeNegativeCases({
+        wsUrl: `ws://127.0.0.1:${port}`,
+        presignUrl: `http://127.0.0.1:${port}/presign`,
+        timeoutMs: 120,
+        log: () => {},
+      }),
+    ).rejects.toThrow(/Overall timeout after 120ms/);
+    const elapsed = Date.now() - start;
+    expect(elapsed).toBeGreaterThanOrEqual(90);
+    expect(elapsed).toBeLessThan(600);
   });
 
   it("executeNegativeCases rejects when server returns unexpected error code", async () => {
@@ -481,6 +586,7 @@ describe("e2e-runner offline behavior", () => {
       ["failed_image_fetch", /Final image fetch failed: 404/],
       ["failed_image_type", /Unexpected content-type/],
       ["corrupted_final_image", /Final image does not have JPEG signature/],
+      ["truncated_final_image", /Final image cannot be decoded as a valid JPEG/],
     ];
 
     for (const [scenario, pattern] of cases) {
@@ -525,7 +631,7 @@ describe("e2e-runner offline behavior", () => {
         log: () => {},
         errLog: () => {},
       }),
-    ).rejects.toThrow(/TEST_IMAGE_PATH does not appear to be a JPEG file/);
+    ).rejects.toThrow(/TEST_IMAGE_PATH does not have JPEG signature/);
   });
 
   it("closes WebSocket client on completion and handles fast completion", async () => {

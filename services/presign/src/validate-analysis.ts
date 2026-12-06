@@ -6,12 +6,19 @@ import {
   type Point,
   type Verdict,
 } from "../../../shared/lib/types.js";
-import { verdictFor } from "./scoring-adapter.js";
+import { verdictFor } from "../../../shared/scoring/index.js";
 
 export const MAX_FACES = 20;
 export const MAX_IMAGE_DIMENSION = 16384;
 export const MIN_SMILE_RATIO = 0;
 export const MAX_SMILE_RATIO = 5;
+export const MAX_BOX_SCALE = 1.5;
+export const MAX_BOX_OVERHANG_RATIO = 0.5;
+
+export interface ImageBounds {
+  readonly width: number;
+  readonly height: number;
+}
 
 export type ValidationResult =
   | { ok: true; analysis: FaceAnalysis; verdict: Verdict }
@@ -43,8 +50,7 @@ function invalid(message: string): ValidationResult {
 
 function parsePoint(
   raw: unknown,
-  imageWidth: number,
-  imageHeight: number,
+  bounds: ImageBounds,
   label: string,
 ): { ok: true; point: Point } | { ok: false; message: string } {
   if (!isPlainObject(raw)) {
@@ -54,7 +60,7 @@ function parsePoint(
   if (!isFiniteNumber(x) || !isFiniteNumber(y)) {
     return { ok: false, message: `${label} coordinates must be finite numbers` };
   }
-  if (x < 0 || x > imageWidth || y < 0 || y > imageHeight) {
+  if (x < 0 || x > bounds.width || y < 0 || y > bounds.height) {
     return { ok: false, message: `${label} coordinates out of image bounds` };
   }
   return {
@@ -68,8 +74,7 @@ function parsePoint(
 
 function parseBox(
   raw: unknown,
-  imageWidth: number,
-  imageHeight: number,
+  bounds: ImageBounds,
   faceIndex: number,
 ): { ok: true; box: FaceBox } | { ok: false; message: string } {
   if (!isPlainObject(raw)) {
@@ -94,7 +99,27 @@ function parseBox(
     };
   }
   if (
-    !(x < imageWidth && y < imageHeight && x + width > 0 && y + height > 0)
+    width > bounds.width * MAX_BOX_SCALE ||
+    height > bounds.height * MAX_BOX_SCALE
+  ) {
+    return {
+      ok: false,
+      message: `faces[${faceIndex}].box dimensions exceed maximum scale`,
+    };
+  }
+  if (
+    x < -bounds.width * MAX_BOX_OVERHANG_RATIO ||
+    y < -bounds.height * MAX_BOX_OVERHANG_RATIO ||
+    x + width > bounds.width * (1 + MAX_BOX_OVERHANG_RATIO) ||
+    y + height > bounds.height * (1 + MAX_BOX_OVERHANG_RATIO)
+  ) {
+    return {
+      ok: false,
+      message: `faces[${faceIndex}].box exceeds allowed overhang`,
+    };
+  }
+  if (
+    !(x < bounds.width && y < bounds.height && x + width > 0 && y + height > 0)
   ) {
     return {
       ok: false,
@@ -114,8 +139,7 @@ function parseBox(
 
 function parseFace(
   raw: unknown,
-  imageWidth: number,
-  imageHeight: number,
+  bounds: ImageBounds,
   index: number,
 ): { ok: true; face: Face } | { ok: false; message: string } {
   if (!isPlainObject(raw)) {
@@ -130,15 +154,14 @@ function parseFace(
     };
   }
 
-  const boxResult = parseBox(raw.box, imageWidth, imageHeight, index);
+  const boxResult = parseBox(raw.box, bounds, index);
   if (!boxResult.ok) {
     return boxResult;
   }
 
   const leftEyeResult = parsePoint(
     raw.leftEye,
-    imageWidth,
-    imageHeight,
+    bounds,
     `faces[${index}].leftEye`,
   );
   if (!leftEyeResult.ok) {
@@ -147,8 +170,7 @@ function parseFace(
 
   const rightEyeResult = parsePoint(
     raw.rightEye,
-    imageWidth,
-    imageHeight,
+    bounds,
     `faces[${index}].rightEye`,
   );
   if (!rightEyeResult.ok) {
@@ -165,20 +187,14 @@ function parseFace(
     };
   }
 
-  const noseResult = parsePoint(
-    raw.nose,
-    imageWidth,
-    imageHeight,
-    `faces[${index}].nose`,
-  );
+  const noseResult = parsePoint(raw.nose, bounds, `faces[${index}].nose`);
   if (!noseResult.ok) {
     return noseResult;
   }
 
   const mouthLeftResult = parsePoint(
     raw.mouthLeft,
-    imageWidth,
-    imageHeight,
+    bounds,
     `faces[${index}].mouthLeft`,
   );
   if (!mouthLeftResult.ok) {
@@ -187,8 +203,7 @@ function parseFace(
 
   const mouthRightResult = parsePoint(
     raw.mouthRight,
-    imageWidth,
-    imageHeight,
+    bounds,
     `faces[${index}].mouthRight`,
   );
   if (!mouthRightResult.ok) {
@@ -257,9 +272,10 @@ export function validateAnalysis(
     return invalid(`Analysis cannot contain more than ${MAX_FACES} faces`);
   }
 
+  const bounds: ImageBounds = { width, height };
   const normalizedFaces: Face[] = [];
   for (let i = 0; i < faces.length; i++) {
-    const faceResult = parseFace(faces[i], width, height, i);
+    const faceResult = parseFace(faces[i], bounds, i);
     if (!faceResult.ok) {
       return invalid(faceResult.message);
     }
