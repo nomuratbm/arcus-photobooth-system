@@ -1,8 +1,63 @@
-export async function requestPresign(sessionId: string, index: number): Promise<string> {
-  const response = await fetch("/api/presign", {
+import type { PresignRequest, PresignResponse } from "@/lib/contracts";
+
+/** A presign request the endpoint rejected; carries the wire code and status. */
+export class PresignError extends Error {
+  readonly code?: string;
+  readonly status?: number;
+  constructor(message: string, code?: string, status?: number) {
+    super(message);
+    this.name = "PresignError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+/** A conditional PUT rejected because the object already exists (HTTP 412). */
+export class UploadConflictError extends Error {
+  constructor() {
+    super("Upload already exists for this capture.");
+    this.name = "UploadConflictError";
+  }
+}
+
+function readError(payload: unknown, fallback: string): string {
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    "message" in payload &&
+    typeof payload.message === "string"
+  ) {
+    return payload.message;
+  }
+  return fallback;
+}
+
+function isPresignResponse(payload: unknown): payload is PresignResponse {
+  if (typeof payload !== "object" || payload === null) return false;
+  const record = payload as Record<string, unknown>;
+  return (
+    typeof record.uploadUrl === "string" &&
+    typeof record.key === "string" &&
+    typeof record.headers === "object" &&
+    record.headers !== null
+  );
+}
+
+/**
+ * Requests an upload URL from the deployed presign Lambda, recording this
+ * shot's immutable analysis server-side. Returns the signed URL, key, expiry
+ * and the exact headers the browser must send on the conditional PUT.
+ */
+export async function requestPresign(
+  presignUrl: string,
+  input: PresignRequest,
+  signal?: AbortSignal,
+): Promise<PresignResponse> {
+  const response = await fetch(presignUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sessionId, index }),
+    body: JSON.stringify(input),
+    signal,
   });
 
   let payload: unknown = null;
@@ -13,35 +68,41 @@ export async function requestPresign(sessionId: string, index: number): Promise<
   }
 
   if (!response.ok) {
-    const message =
-      typeof payload === "object" &&
-      payload !== null &&
-      "error" in payload &&
-      typeof payload.error === "string"
-        ? payload.error
-        : "Could not prepare the upload.";
-    throw new Error(message);
+    const code =
+      typeof payload === "object" && payload !== null && "code" in payload &&
+      typeof payload.code === "string"
+        ? payload.code
+        : undefined;
+    throw new PresignError(
+      readError(payload, "Could not prepare the upload."),
+      code,
+      response.status,
+    );
   }
 
-  if (
-    typeof payload !== "object" ||
-    payload === null ||
-    !("url" in payload) ||
-    typeof payload.url !== "string"
-  ) {
-    throw new Error("Could not prepare the upload.");
+  if (!isPresignResponse(payload)) {
+    throw new PresignError("Could not prepare the upload.");
   }
 
-  return payload.url;
+  return payload;
 }
 
-export async function uploadJpeg(url: string, blob: Blob): Promise<void> {
-  const response = await fetch(url, {
-    method: "PUT",
-    headers: { "Content-Type": "image/jpeg" },
-    body: blob,
-  });
+/**
+ * Uploads the preserved capture straight to S3, sending every header the
+ * presign response returned (Content-Type and the `If-None-Match: *`
+ * conditional). A 412 surfaces as {@link UploadConflictError} so the caller
+ * can distinguish an already-uploaded retry from a real failure.
+ */
+export async function uploadJpeg(
+  url: string,
+  blob: Blob,
+  headers: PresignResponse["headers"],
+): Promise<void> {
+  const response = await fetch(url, { method: "PUT", headers, body: blob });
 
+  if (response.status === 412) {
+    throw new UploadConflictError();
+  }
   if (!response.ok) {
     throw new Error("Upload failed.");
   }

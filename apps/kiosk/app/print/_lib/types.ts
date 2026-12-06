@@ -10,8 +10,28 @@ export interface ProcessedPhoto {
   verdict: Verdict | null;
 }
 
+/**
+ * One original camera shot, listed beside the strip it was captured for. These
+ * are never printed; the desk only ever reveals and saves them.
+ */
+export interface RawPhoto {
+  /** `raw/{photoId}/{shot}.jpg` */
+  key: string;
+  /** `{photoId}-{shot}`, unique per card. */
+  photoId: string;
+  /** Equals the owning final strip's photoId. */
+  sessionId: string;
+  /** 1-based capture index, 1..SHOT_COUNT. */
+  shot: number;
+  /** Same-origin proxy path; raw shots are not served by CloudFront. */
+  url: string;
+  lastModified: string;
+}
+
 export interface PrintPhotosResponse {
   photos: ProcessedPhoto[];
+  /** Empty when the bucket has no readable `raw/` prefix. */
+  rawPhotos: RawPhoto[];
   fetchedAt: string;
 }
 
@@ -82,6 +102,27 @@ export function isSafePhotoUrl(url: string, configuredDomain?: string): boolean 
   }
 
   return true;
+}
+
+/** Bundled development fixtures live under `/samples/` and are same-origin. */
+const DEV_SAMPLE_PATH_RE = /^\/samples\/[A-Za-z0-9._-]+\.jpe?g$/i;
+
+/**
+ * True only for a kiosk-owned static sample. The leading `/` must be followed by
+ * `samples/`, so a host-relative `//host/x.jpg` never matches.
+ */
+export function isSameOriginSampleUrl(url: string): boolean {
+  return DEV_SAMPLE_PATH_RE.test(url);
+}
+
+/**
+ * Gallery URL gate: the CloudFront checks for a finished strip, plus the
+ * kiosk's own read-only `/samples/` folder used by the development fallback.
+ * A leading `//` is rejected because it would be host-relative.
+ */
+export function isSafeGalleryUrl(url: string, configuredDomain?: string): boolean {
+  if (url.startsWith("/")) return isSameOriginSampleUrl(url);
+  return isSafePhotoUrl(url, configuredDomain);
 }
 
 export function parseVerdict(raw: unknown): Verdict | null {

@@ -1,7 +1,9 @@
-import { captureJpeg } from "@/lib/capture";
+import { captureAnalyzedJpeg } from "@/lib/capture";
 import { finalImageUrl, SHOT_COUNT } from "@/lib/contracts";
+import type { PresignRequest, ShotIndex, Verdict } from "@/lib/contracts";
+import type { Face } from "@/lib/overlay";
 import { openManagedSession, type ManagedSession } from "@/lib/socket";
-import { requestPresign, uploadJpeg } from "@/lib/upload";
+import { requestPresign, uploadJpeg, UploadConflictError } from "@/lib/upload";
 
 /** Default per-photo countdown; operators can pick another COUNTDOWN_OPTIONS value in the booth. */
 export const COUNTDOWN_SECONDS = 5;
@@ -43,18 +45,21 @@ export type GuestPhase =
   | { type: "countdown"; seconds: number; shot: number }
   | { type: "uploading"; shot: number }
   | { type: "processing" }
-  | { type: "done"; url: string }
+  | { type: "done"; url: string; verdict: Verdict }
   | { type: "error"; message: string };
 
 export type GuestSessionInput = {
   video: HTMLVideoElement;
   wsUrl: string;
+  presignUrl: string;
   cloudfrontDomain: string;
   eventId: string;
   frameId: string;
   bgId: string;
   /** Seconds of countdown before each shot. */
   countdownSeconds: number;
+  /** Still-frame face detector run on the exact captured JPEG for each shot. */
+  detectFaces: (frame: ImageBitmap) => Promise<Face[]>;
   onPhase: (phase: GuestPhase) => void;
 };
 
@@ -76,11 +81,18 @@ function errorMessage(error: unknown): string {
  * automatically if the socket drops mid-session so the guest isn't stuck.
  */
 export function startGuestSession(input: GuestSessionInput): { cancel: () => void } {
-  const { video, wsUrl, cloudfrontDomain, eventId, frameId, bgId, countdownSeconds, onPhase } =
-    input;
+  const {
+    video, wsUrl, presignUrl, cloudfrontDomain, eventId, frameId, bgId,
+    countdownSeconds, detectFaces, onPhase,
+  } = input;
 
   if (!wsUrl) {
     onPhase({ type: "error", message: "WebSocket URL is not configured." });
+    return { cancel() {} };
+  }
+
+  if (!presignUrl) {
+    onPhase({ type: "error", message: "Upload endpoint is not configured." });
     return { cancel() {} };
   }
 
@@ -145,6 +157,31 @@ export function startGuestSession(input: GuestSessionInput): { cancel: () => voi
     fail(error);
   });
 
+  async function uploadShot(shot: number): Promise<void> {
+    const { blob, analysis } = await captureAnalyzedJpeg(video, detectFaces);
+    const request: PresignRequest = {
+      photoId: sessionId,
+      index: shot as ShotIndex,
+      eventId,
+      analysis,
+    };
+
+    // One retry reuses the exact preserved capture. A 412 is only treated as an
+    // already-uploaded success when this client is retrying that same capture;
+    // a first-attempt 412 means the key is unexpectedly taken and is an error.
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const presign = await requestPresign(presignUrl, request);
+        if (run.cancelled || run.settled) return;
+        await uploadJpeg(presign.uploadUrl, blob, presign.headers);
+        return;
+      } catch (error) {
+        if (error instanceof UploadConflictError && attempt > 1) return;
+        if (attempt >= 2 || run.cancelled || run.settled) throw error;
+      }
+    }
+  }
+
   async function runSession() {
     const indices = Array.from({ length: SHOT_COUNT }, (_, i) => i + 1);
 
@@ -180,13 +217,12 @@ export function startGuestSession(input: GuestSessionInput): { cancel: () => voi
       }
       if (run.cancelled || run.settled) return;
 
-      // Capture and upload this shot immediately so processing can start.
+      // Capture and analyze this shot, then presign and upload it immediately
+      // so processing can start. The preserved blob/analysis are reused across
+      // a bounded retry so a re-upload never changes the accepted capture.
       onPhase({ type: "uploading", shot });
       try {
-        const uploadUrl = await requestPresign(sessionId, shot);
-        const blob = await captureJpeg(video);
-        if (run.cancelled || run.settled) return;
-        await uploadJpeg(uploadUrl, blob);
+        await uploadShot(shot);
         markShotNow();
       } catch (error) {
         fail(error);
@@ -208,6 +244,7 @@ export function startGuestSession(input: GuestSessionInput): { cancel: () => voi
       onPhase({
         type: "done",
         url: finalImageUrl(cloudfrontDomain, message.key),
+        verdict: message.verdict,
       });
     } catch (error) {
       fail(error);

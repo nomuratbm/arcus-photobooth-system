@@ -3,10 +3,8 @@ import "server-only";
 import {
   GetObjectCommand,
   ListObjectsV2Command,
-  PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { finalImageUrl, SHOT_COUNT, type PrintPhoto } from "@/lib/contracts";
 
 let client: S3Client | undefined;
@@ -25,20 +23,6 @@ function getS3Client(region: string): S3Client {
     clientRegion = region;
   }
   return client;
-}
-
-export async function presignRawUpload(
-  bucket: string,
-  region: string,
-  key: string,
-): Promise<string> {
-  const command = new PutObjectCommand({
-    Bucket: bucket,
-    Key: key,
-    ContentType: "image/jpeg",
-  });
-
-  return getSignedUrl(getS3Client(region), command, { expiresIn: 120 });
 }
 
 async function listFromS3(

@@ -13,10 +13,13 @@ import {
   parseFinalPhotoKey,
   parseVerdict,
   type ProcessedPhoto,
+  type RawPhoto,
   type Verdict,
 } from "./types";
+import { collectRawPhotos, type RawObject } from "./raw-shots";
 
 const FINAL_PREFIX = "final/";
+const RAW_PREFIX = "raw/";
 const MAX_LIST_PAGES = 20;
 const MAX_LISTED_PHOTOS = 500;
 const HEAD_CONCURRENCY = 8;
@@ -339,4 +342,66 @@ export async function listProcessedPhotos(
   });
 
   return photos;
+}
+
+export interface ListRawPhotosOptions {
+  bucket?: string;
+  region?: string;
+  s3Client?: S3Like;
+  maxObjects?: number;
+}
+
+/**
+ * The original camera shots behind the finished strips, newest session first
+ * with shots ascending. Listing them is an extra on the desk rather than its
+ * purpose, so every failure - unconfigured storage, a denied `raw/` prefix, no
+ * network - degrades to an empty list instead of failing the photo response.
+ */
+export async function listRawPhotos(
+  options: ListRawPhotosOptions = {},
+): Promise<RawPhoto[]> {
+  const bucket = (options.bucket ?? process.env.BUCKET_NAME)?.trim();
+  const region = (options.region ?? process.env.AWS_REGION)?.trim();
+  if (!bucket || !region) return [];
+
+  const s3: S3Like = options.s3Client ?? getS3Client(region);
+  const maxObjects = options.maxObjects ?? MAX_LISTED_PHOTOS;
+  const objects: RawObject[] = [];
+  let continuationToken: string | undefined;
+  let pages = 0;
+
+  try {
+    do {
+      pages += 1;
+      const response = await s3.send(
+        new ListObjectsV2Command({
+          Bucket: bucket,
+          Prefix: RAW_PREFIX,
+          MaxKeys: 1000,
+          ContinuationToken: continuationToken,
+        }),
+      );
+
+      for (const item of response.Contents ?? []) {
+        objects.push({
+          key: item.Key ?? "",
+          lastModifiedMs: item.LastModified?.getTime() ?? 0,
+        });
+      }
+
+      continuationToken = response.IsTruncated
+        ? response.NextContinuationToken
+        : undefined;
+    } while (
+      continuationToken &&
+      pages < MAX_LIST_PAGES &&
+      objects.length < maxObjects
+    );
+  } catch (error) {
+    const classified = classifyS3Error(error);
+    console.warn(`[print/photos] raw listing failed (${classified.code})`);
+    return [];
+  }
+
+  return collectRawPhotos(objects).slice(0, maxObjects);
 }

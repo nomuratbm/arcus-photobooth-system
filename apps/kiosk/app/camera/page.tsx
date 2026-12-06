@@ -15,6 +15,7 @@ export default async function CameraPage({
   const params = await searchParams;
   const booth: BoothConfig = {
     wsUrl: config.wsUrl,
+    presignUrl: config.presignUrl,
     cloudfrontDomain: config.cloudfrontDomain,
     eventId: config.eventId,
     frameId: frameIdFromQuery(config.frames, firstQueryValue(params.frame)),

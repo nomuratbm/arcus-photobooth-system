@@ -21,9 +21,6 @@ function imageHosts(): { protocol: "https"; hostname: string }[] {
 const nextConfig: NextConfig = {
   turbopack: {
     root: resolve(__dirname, "../.."),
-    resolveAlias: {
-      "./computeSmileRatio.js": "../../shared/scoring/computeSmileRatio.ts",
-    },
   },
   async headers() {
     return [
@@ -35,7 +32,6 @@ const nextConfig: NextConfig = {
   },
   serverExternalPackages: [
     "@aws-sdk/client-s3",
-    "@aws-sdk/s3-request-presigner",
   ],
   images: {
     remotePatterns: imageHosts(),

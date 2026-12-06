@@ -48,6 +48,7 @@ export function getPublicConfig(): PublicConfig {
 
   return {
     wsUrl: process.env.NEXT_PUBLIC_WS_URL?.trim() ?? "",
+    presignUrl: process.env.NEXT_PUBLIC_PRESIGN_URL?.trim() ?? "",
     cloudfrontDomain: process.env.NEXT_PUBLIC_CLOUDFRONT_DOMAIN?.trim() ?? "",
     eventId: LOOK_ID_RE.test(eventId) ? eventId : "default",
     frames: parseLookOptions(process.env.NEXT_PUBLIC_FRAME_IDS),

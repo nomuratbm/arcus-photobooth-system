@@ -1,4 +1,4 @@
-import { isFaceTurned } from "../../../../shared/scoring/turnedFace";
+import { isFaceTurned } from "@/lib/scoring";
 import type { LiveHintCode } from "@/lib/kiosk-copy";
 import type { Face } from "@/lib/overlay";
 

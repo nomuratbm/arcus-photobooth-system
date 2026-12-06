@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "artifacts": [
+    {
+      "service": "process-photo",
+      "commit": "6c1c2ebc781a28e6223d773ed04e7c4a4fb74367",
+      "architecture": "arm64",
+      "runtime": "nodejs24.x",
+      "zipPath": "/home/runner/work/arcus-photobooth-system/arcus-photobooth-system/infra/.build/artifacts/run-EAUVmWH8/process-photo.zip",
+      "sha256": "74a1756c6b8419a3295d822dec1fe14c3db0d214cfa4d0e3000f8716c9dbdd56",
+      "compressedBytes": 9277744,
+      "nativeSmoke": true,
+      "smokeEnvironment": {
+        "kind": "ci-runner",
+        "platform": "linux",
+        "arch": "arm64",
+        "node": "24.22.3",
+        "glibc": "2.39",
+        "runner": "GitHub Actions 1000000000"
+      },
+      "sourceDirty": false
+    },
+    {
+      "service": "process-photo-stub",
+      "commit": "6c1c2ebc781a28e6223d773ed04e7c4a4fb74367",
+      "architecture": "arm64",
+      "runtime": "nodejs24.x",
+      "zipPath": "/home/runner/work/arcus-photobooth-system/arcus-photobooth-system/infra/.build/artifacts/run-EAUVmWH8/process-photo-stub.zip",
+      "sha256": "4bffeb656e53c5cb66c9a98b636daa795089119c53afd71dab83b575aedb7cd1",
+      "compressedBytes": 9485090,
+      "nativeSmoke": true,
+      "smokeEnvironment": {
+        "kind": "ci-runner",
+        "platform": "linux",
+        "arch": "arm64",
+        "node": "24.22.3",
+        "glibc": "2.39",
+        "runner": "GitHub Actions 1000000000"
+      },
+      "sourceDirty": false
+    },
+    {
+      "service": "presign",
+      "commit": "6c1c2ebc781a28e6223d773ed04e7c4a4fb74367",
+      "architecture": "arm64",
+      "runtime": "nodejs24.x",
+      "zipPath": "/home/runner/work/arcus-photobooth-system/arcus-photobooth-system/infra/.build/artifacts/run-EAUVmWH8/presign.zip",
+      "sha256": "a137d9fa984a35b5341c4239b4a36fdc48c7050a6ef63e83144dc677a7b39857",
+      "compressedBytes": 498760,
+      "nativeSmoke": true,
+      "smokeEnvironment": {
+        "kind": "ci-runner",
+        "platform": "linux",
+        "arch": "arm64",
+        "node": "24.22.3",
+        "glibc": "2.39",
+        "runner": "GitHub Actions 1000000000"
+      },
+      "sourceDirty": false
+    },
+    {
+      "service": "ws-connect",
+      "commit": "6c1c2ebc781a28e6223d773ed04e7c4a4fb74367",
+      "architecture": "arm64",
+      "runtime": "nodejs24.x",
+      "zipPath": "/home/runner/work/arcus-photobooth-system/arcus-photobooth-system/infra/.build/artifacts/run-EAUVmWH8/ws-connect.zip",
+      "sha256": "8c28e4407372986000d36d848c247a64334c7265d9bc89e879477a0fbfe304b7",
+      "compressedBytes": 478422,
+      "nativeSmoke": true,
+      "smokeEnvironment": {
+        "kind": "ci-runner",
+        "platform": "linux",
+        "arch": "arm64",
+        "node": "24.22.3",
+        "glibc": "2.39",
+        "runner": "GitHub Actions 1000000000"
+      },
+      "sourceDirty": false
+    },
+    {
+      "service": "ws-disconnect",
+      "commit": "6c1c2ebc781a28e6223d773ed04e7c4a4fb74367",
+      "architecture": "arm64",
+      "runtime": "nodejs24.x",
+      "zipPath": "/home/runner/work/arcus-photobooth-system/arcus-photobooth-system/infra/.build/artifacts/run-EAUVmWH8/ws-disconnect.zip",
+      "sha256": "45d144da5403f3a03c296e14d46d4feb3a52c6dccc463f54306b3ed8c42287bd",
+      "compressedBytes": 232062,
+      "nativeSmoke": true,
+      "smokeEnvironment": {
+        "kind": "ci-runner",
+        "platform": "linux",
+        "arch": "arm64",
+        "node": "24.22.3",
+        "glibc": "2.39",
+        "runner": "GitHub Actions 1000000000"
+      },
+      "sourceDirty": false
+    }
+  ]
+}

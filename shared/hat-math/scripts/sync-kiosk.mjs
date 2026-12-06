@@ -4,13 +4,36 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const HAT_MATH_DIR = resolve(here, '..');
-export const KIOSK_OVERLAY_DIR = resolve(HAT_MATH_DIR, '../../apps/kiosk/lib/overlay');
+export const SHARED_ROOT = resolve(HAT_MATH_DIR, '..');
+export const SHARED_SCORING_DIR = resolve(SHARED_ROOT, 'scoring');
+export const KIOSK_LIB_DIR = resolve(HAT_MATH_DIR, '../../apps/kiosk/lib');
+export const KIOSK_OVERLAY_DIR = resolve(KIOSK_LIB_DIR, 'overlay');
 export const KIOSK_HAT_MATH_DIR = resolve(KIOSK_OVERLAY_DIR, 'hat-math');
+export const KIOSK_SCORING_DIR = resolve(KIOSK_LIB_DIR, 'scoring');
 
 export const SYNCED_FILES = ['types.ts', 'hat-config.ts', 'index.ts'];
 
+// Pure, browser-safe scoring sources (no DOM, Node or AWS dependencies).
+// Copied verbatim into the kiosk so its live smileRatio matches the Presign
+// Lambda; `index.ts` pulls in the whole self-contained scoring graph.
+export const SYNCED_SCORING_FILES = [
+  'types.ts',
+  'computeSmileRatio.ts',
+  'turnedFace.ts',
+  'aggregateRatio.ts',
+  'config.ts',
+  'verdictFor.ts',
+  'index.ts',
+];
+
 const BANNER = [
   '// AUTO-GENERATED from shared/hat-math — DO NOT EDIT DIRECTLY.',
+  '// Run `npm run sync:kiosk` inside shared/hat-math to regenerate.',
+  '',
+].join('\n');
+
+const SCORING_BANNER = [
+  '// AUTO-GENERATED from shared/scoring — DO NOT EDIT DIRECTLY.',
   '// Run `npm run sync:kiosk` inside shared/hat-math to regenerate.',
   '',
 ].join('\n');
@@ -36,9 +59,18 @@ function stripJsExtensions(source) {
   );
 }
 
+/** Reads a shared source and rewrites NodeNext `.js` specifiers for Turbopack. */
+function renderFrom(sourceDir, banner, filename) {
+  const raw = readFileSync(resolve(sourceDir, filename), 'utf8');
+  return `${banner}${stripJsExtensions(raw)}`;
+}
+
 export function renderSyncedContent(filename) {
-  const raw = readFileSync(resolve(HAT_MATH_DIR, filename), 'utf8');
-  return `${BANNER}${stripJsExtensions(raw)}`;
+  return renderFrom(HAT_MATH_DIR, BANNER, filename);
+}
+
+export function renderSyncedScoringContent(filename) {
+  return renderFrom(SHARED_SCORING_DIR, SCORING_BANNER, filename);
 }
 
 function listSourceFiles(dir) {
@@ -77,6 +109,14 @@ export function syncKioskHatMath() {
   }
 }
 
+export function syncKioskScoring() {
+  mkdirSync(KIOSK_SCORING_DIR, { recursive: true });
+  for (const file of SYNCED_SCORING_FILES) {
+    const target = resolve(KIOSK_SCORING_DIR, file);
+    writeFileSync(target, matchExistingEol(renderSyncedScoringContent(file), target), 'utf8');
+  }
+}
+
 /**
  * Keeps the line endings already in the target file. Git checks these out as
  * CRLF on Windows while the banner is LF, so writing raw LF would leave
@@ -93,10 +133,15 @@ function matchExistingEol(content, target) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   syncKioskHatMath();
   console.log(`Synced ${SYNCED_FILES.length} files to ${KIOSK_HAT_MATH_DIR}`);
-  const offenders = findUnresolvableOverlaySpecifiers();
+  syncKioskScoring();
+  console.log(`Synced ${SYNCED_SCORING_FILES.length} files to ${KIOSK_SCORING_DIR}`);
+  const offenders = [
+    ...findUnresolvableOverlaySpecifiers(KIOSK_OVERLAY_DIR),
+    ...findUnresolvableOverlaySpecifiers(KIOSK_SCORING_DIR),
+  ];
   if (offenders.length > 0) {
     console.error(
-      '\nTurbopack cannot resolve these relative specifiers in apps/kiosk/lib/overlay '
+      '\nTurbopack cannot resolve these relative specifiers in apps/kiosk/lib '
         + '(drop the .js extension, the files are .ts):',
     );
     for (const { file, specifier } of offenders) {

@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { saveRawShots } from "@/lib/download";
+import { coerceRawPhoto, groupRawPhotosBySession } from "../_lib/raw-shots";
 import {
-  isSafePhotoUrl,
+  isSafeGalleryUrl,
   type PrintPhotosResponse,
   type ProcessedPhoto,
+  type RawPhoto,
   type Verdict,
   type VerdictFilter,
 } from "../_lib/types";
@@ -54,7 +57,7 @@ function normalizePhotos(
     if (!item || typeof item.key !== "string" || typeof item.url !== "string") {
       continue;
     }
-    if (!isSafePhotoUrl(item.url, cloudfrontDomain || undefined)) {
+    if (!isSafeGalleryUrl(item.url, cloudfrontDomain || undefined)) {
       continue;
     }
     if (!seen.has(item.key)) {
@@ -67,6 +70,24 @@ function normalizePhotos(
     const bMs = Date.parse(b.lastModified) || 0;
     return bMs - aMs || a.key.localeCompare(b.key);
   });
+}
+
+/**
+ * Raw shots are rebuilt from their S3 key by `coerceRawPhoto`, which drops
+ * anything whose key does not parse or whose url is not the proxy path the key
+ * implies. Order stays newest session first, shots ascending.
+ */
+function normalizeRawPhotos(raw: unknown): RawPhoto[] {
+  if (!Array.isArray(raw)) return [];
+  const photos: RawPhoto[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const coerced = coerceRawPhoto(item);
+    if (!coerced || seen.has(coerced.key)) continue;
+    seen.add(coerced.key);
+    photos.push(coerced);
+  }
+  return photos;
 }
 
 function preloadImageForPrint(url: string): Promise<void> {
@@ -114,6 +135,16 @@ export function PrintGallery({
   cloudfrontDomain: string;
 }) {
   const [photos, setPhotos] = useState<ProcessedPhoto[]>([]);
+  const [rawPhotos, setRawPhotos] = useState<RawPhoto[]>([]);
+  /** Strips whose raw shots are expanded, keyed by session (= strip photoId). */
+  const [revealedSessions, setRevealedSessions] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [selectedRawIds, setSelectedRawIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [savingRaws, setSavingRaws] = useState(false);
+  const [rawError, setRawError] = useState<string | null>(null);
   const [filter, setFilter] = useState<VerdictFilter>("all");
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -179,8 +210,35 @@ export function PrintGallery({
           data && "photos" in data && Array.isArray(data.photos)
             ? normalizePhotos(data.photos, cloudfrontDomain)
             : [];
+        const nextRaws =
+          data && "rawPhotos" in data
+            ? normalizeRawPhotos(data.rawPhotos)
+            : [];
 
         setPhotos(nextList);
+        setRawPhotos(nextRaws);
+
+        // A shot that vanished from the listing can no longer be saved or shown.
+        const listedRawIds = new Set(nextRaws.map((raw) => raw.photoId));
+        setSelectedRawIds((prev) => {
+          if (prev.size === 0) return prev;
+          const retained = new Set<string>();
+          for (const id of prev) {
+            if (listedRawIds.has(id)) retained.add(id);
+          }
+          return retained.size === prev.size ? prev : retained;
+        });
+
+        const sessionsWithRaws = new Set(nextRaws.map((raw) => raw.sessionId));
+        setRevealedSessions((prev) => {
+          if (prev.size === 0) return prev;
+          const retained = new Set<string>();
+          for (const session of prev) {
+            if (sessionsWithRaws.has(session)) retained.add(session);
+          }
+          return retained.size === prev.size ? prev : retained;
+        });
+
         setLastUpdated(
           data && "fetchedAt" in data && typeof data.fetchedAt === "string"
             ? data.fetchedAt
@@ -319,6 +377,71 @@ export function PrintGallery({
     return photos.filter((photo) => photo.verdict === filter);
   }, [photos, filter]);
 
+  const rawsBySession = useMemo(
+    () => groupRawPhotosBySession(rawPhotos),
+    [rawPhotos],
+  );
+
+  // Selection is keyed by shot id, so it survives a refresh and stays scoped to
+  // shots that are still listed.
+  const selectedRaws = useMemo(
+    () => rawPhotos.filter((raw) => selectedRawIds.has(raw.photoId)),
+    [rawPhotos, selectedRawIds],
+  );
+
+  const toggleRawReveal = useCallback((sessionId: string) => {
+    setRawError(null);
+    setRevealedSessions((prev) => {
+      const next = new Set(prev);
+      if (next.has(sessionId)) next.delete(sessionId);
+      else next.add(sessionId);
+      return next;
+    });
+  }, []);
+
+  const toggleRawSelection = useCallback((photoId: string) => {
+    setSelectedRawIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(photoId)) next.delete(photoId);
+      else next.add(photoId);
+      return next;
+    });
+  }, []);
+
+  /** Selects or clears one strip's raw shots. */
+  const toggleSessionRawSelection = useCallback(
+    (sessionId: string) => {
+      const sessionRaws = rawsBySession.get(sessionId) ?? [];
+      if (sessionRaws.length === 0) return;
+      setSelectedRawIds((prev) => {
+        const next = new Set(prev);
+        const allPicked = sessionRaws.every((raw) => next.has(raw.photoId));
+        for (const raw of sessionRaws) {
+          if (allPicked) next.delete(raw.photoId);
+          else next.add(raw.photoId);
+        }
+        return next;
+      });
+    },
+    [rawsBySession],
+  );
+
+  const handleSaveRawShots = useCallback(async () => {
+    if (savingRaws || selectedRaws.length === 0) return;
+    setSavingRaws(true);
+    setRawError(null);
+    try {
+      const failures = await saveRawShots(selectedRaws);
+      if (failures > 0) {
+        setRawError(
+          `${failures} of ${selectedRaws.length} raw shots could not be saved. Check that the storage stack is reachable, then try again.`,
+        );
+      }
+    } finally {
+      setSavingRaws(false);
+    }
+  }, [savingRaws, selectedRaws]);
+
   const handleImageError = useCallback((key: string) => {
     setBrokenKeys((prev) => {
       if (prev.has(key)) return prev;
@@ -384,7 +507,32 @@ export function PrintGallery({
             })}
           </div>
 
-          <div className="flex items-center gap-3 text-sm text-paper/75">
+          <div className="flex flex-wrap items-center gap-3 text-sm text-paper/75">
+            {selectedRaws.length > 0 ? (
+              <>
+                <span aria-live="polite" className="text-amber">
+                  {selectedRaws.length} raw selected
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRawIds(new Set())}
+                  disabled={savingRaws}
+                  className="rounded-full border border-paper/30 px-4 py-1.5 text-sm text-paper hover:border-paper/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber disabled:opacity-40"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSaveRawShots()}
+                  disabled={savingRaws}
+                  className="rounded-full border border-amber px-4 py-1.5 text-sm font-medium text-amber hover:bg-amber/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber disabled:opacity-40"
+                >
+                  {savingRaws
+                    ? "Saving\u2026"
+                    : `Save raw (${selectedRaws.length})`}
+                </button>
+              </>
+            ) : null}
             {lastUpdated ? (
               <span aria-live="polite">
                 Updated {formatPhotoTime(lastUpdated)}
@@ -401,6 +549,22 @@ export function PrintGallery({
           </div>
         </div>
 
+        {rawError !== null ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber/40 bg-amber/10 px-4 py-3 text-sm text-amber"
+          >
+            <span>{rawError}</span>
+            <button
+              type="button"
+              onClick={() => setRawError(null)}
+              className="underline underline-offset-4 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber"
+            >
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+
         {printError !== null ? (
           <div
             role="alert"
@@ -415,6 +579,13 @@ export function PrintGallery({
               Dismiss
             </button>
           </div>
+        ) : null}
+
+        {photos.length > 0 && rawPhotos.length === 0 ? (
+          <p className="text-xs text-paper/55">
+            No raw shots are listed for these strips. Harvesting them needs
+            s3:ListBucket on the raw/ prefix and s3:GetObject on raw/*.
+          </p>
         ) : null}
 
         {error !== null && hasLoadedPhotos ? (
@@ -481,6 +652,12 @@ export function PrintGallery({
               const isBroken = brokenKeys.has(photo.key);
               const isPreparing = preparingKey === photo.key;
               const badgeText = verdictLabel(photo.verdict);
+              // A strip's raw shots share its photoId as the session id.
+              const sessionRaws = rawsBySession.get(photo.photoId) ?? [];
+              const isRevealed = revealedSessions.has(photo.photoId);
+              const allSessionRawsSelected =
+                sessionRaws.length > 0 &&
+                sessionRaws.every((raw) => selectedRawIds.has(raw.photoId));
 
               return (
                 <li
@@ -532,6 +709,86 @@ export function PrintGallery({
                       {isPreparing ? "Preparing…" : "Print"}
                     </button>
                   </div>
+
+                  {sessionRaws.length > 0 ? (
+                    <div className="border-t border-paper/10 px-3.5 py-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleRawReveal(photo.photoId)}
+                          aria-expanded={isRevealed}
+                          className="rounded-full border border-paper/25 px-3 py-1 text-xs text-paper/85 hover:border-paper/50 hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber"
+                        >
+                          {isRevealed
+                            ? "Hide raw shots"
+                            : `Raw shots (${sessionRaws.length})`}
+                        </button>
+                        {isRevealed ? (
+                          <button
+                            type="button"
+                            onClick={() => toggleSessionRawSelection(photo.photoId)}
+                            className="text-xs underline underline-offset-4 text-paper/70 hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber"
+                          >
+                            {allSessionRawsSelected ? "Clear all" : "Select all"}
+                          </button>
+                        ) : null}
+                      </div>
+
+                      {isRevealed ? (
+                        <ul className="mt-3 grid grid-cols-3 gap-2">
+                          {sessionRaws.map((raw) => {
+                            const isChecked = selectedRawIds.has(raw.photoId);
+                            const isRawBroken = brokenKeys.has(raw.key);
+                            return (
+                              <li key={raw.photoId}>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleRawSelection(raw.photoId)}
+                                  aria-pressed={isChecked}
+                                  aria-label={`Raw shot ${raw.shot} of ${raw.sessionId}, ${
+                                    isChecked ? "selected" : "not selected"
+                                  }`}
+                                  title={raw.key}
+                                  className={`relative block w-full overflow-hidden rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber ${
+                                    isChecked
+                                      ? "border-amber ring-2 ring-amber/50"
+                                      : "border-paper/20 hover:border-paper/50"
+                                  }`}
+                                >
+                                  {isRawBroken ? (
+                                    <span className="flex aspect-video w-full items-center justify-center bg-black/40 px-1 text-center text-[10px] text-paper/60">
+                                      unavailable
+                                    </span>
+                                  ) : (
+                                    /* eslint-disable-next-line @next/next/no-img-element */
+                                    <img
+                                      src={raw.url}
+                                      alt={`Raw shot ${raw.shot} from session ${raw.sessionId}`}
+                                      loading="lazy"
+                                      onError={() => handleImageError(raw.key)}
+                                      onLoad={() => handleImageLoad(raw.key)}
+                                      className="aspect-video w-full object-cover"
+                                    />
+                                  )}
+                                  <span className="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-paper">
+                                    Raw {raw.shot}
+                                  </span>
+                                  {isChecked ? (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-amber text-[11px] font-bold text-ink"
+                                    >
+                                      &#10003;
+                                    </span>
+                                  ) : null}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </li>
               );
             })}

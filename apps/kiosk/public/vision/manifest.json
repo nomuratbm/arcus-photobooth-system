@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Provenance for the on-device face-detection assets bundled under apps/kiosk/public/vision (infrastructure adoption plan, prompt 07). Records version, license and SHA-256 for every committed detector artifact so the bundle is auditable.",
+  "integrityNote": "Every sha256 here is computed from the committed Git blob (git cat-file blob HEAD:<file>), NOT the working copy, so autocrlf line-ending normalization cannot silently change the recorded value. Re-derive with: git cat-file blob HEAD:apps/kiosk/public/vision/<file> | sha256sum",
+  "sourceCommit": "6c1c2ebc781a28e6223d773ed04e7c4a4fb74367",
+  "assets": [
+    {
+      "file": "opencv-5.1.0.js",
+      "kind": "runtime",
+      "name": "OpenCV.js (WASM/JS build)",
+      "version": "5.1.0",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE-OpenCV.txt",
+      "source": "OpenCV 5.1.0 JavaScript/WASM build (https://opencv.org/)",
+      "bytes": 15855937,
+      "sha256": "efa9e76529df8bf21fd8256be99ee11add2c4ca60a76d76585d58c9cb8ea1f64"
+    },
+    {
+      "file": "face_detection_yunet_2023mar.onnx",
+      "kind": "model",
+      "name": "YuNet face detection model",
+      "version": "2023mar",
+      "license": "MIT",
+      "licenseNotice": "Copyright (c) 2020 Shiqi Yu <shiqi.yu@gmail.com>",
+      "licenseFile": "LICENSE-YuNet.txt",
+      "source": "opencv_zoo face_detection_yunet_2023mar",
+      "bytes": 232589,
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+    },
+    {
+      "file": "loader.js",
+      "kind": "in-repo",
+      "name": "Vision asset loader (project-authored)",
+      "license": "UNLICENSED",
+      "bytes": 5194,
+      "sha256": "cbe3d136d119e4c3a4ff1deabe03c3e1e59f555d200f80b886b8787b5ad364d9",
+      "declares": ["opencv-5.1.0.js", "face_detection_yunet_2023mar.onnx"]
+    },
+    {
+      "file": "LICENSE-OpenCV.txt",
+      "kind": "license-text",
+      "name": "Apache License 2.0",
+      "license": "Apache-2.0",
+      "covers": "opencv-5.1.0.js",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "file": "LICENSE-YuNet.txt",
+      "kind": "license-text",
+      "name": "MIT License (YuNet model)",
+      "license": "MIT",
+      "covers": "face_detection_yunet_2023mar.onnx",
+      "bytes": 1085,
+      "sha256": "c83b8120c50ccbd4c4f96edf53141bdd566ebb8f8e9227e415326aa1b1aba958"
+    }
+  ]
+}

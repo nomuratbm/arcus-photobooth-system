@@ -59,7 +59,7 @@ function statusLabel(
   countdownSeconds: number,
 ): string {
   if (phase.type === "cooldown")
-    return `Background remover allows 1/min. Next session starts in ${phase.seconds}s.`;
+    return `One session at a time. Next session starts in ${phase.seconds}s.`;
   if (phase.type === "countdown")
     return `Shot ${phase.shot} of ${SHOT_COUNT}. Hold still. ${phase.seconds}`;
   if (phase.type === "uploading") return `Sending photo ${phase.shot}…`;
@@ -187,17 +187,19 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
     sessionRef.current = startGuestSession({
       video,
       wsUrl: config.wsUrl,
+      presignUrl: config.presignUrl,
       cloudfrontDomain: config.cloudfrontDomain,
       eventId: config.eventId,
       frameId: config.frameId,
       bgId: config.bgId,
       countdownSeconds,
+      detectFaces,
       onPhase: setBoothPhase,
     });
   }
 
   if (phase.type === "done") {
-    return <PhotoResult url={phase.url} />;
+    return <PhotoResult url={phase.url} verdict={phase.verdict} />;
   }
 
   const label = statusLabel(phase, cameraError, cameraReady, countdownSeconds);
