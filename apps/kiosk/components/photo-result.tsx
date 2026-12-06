@@ -9,13 +9,38 @@ const RESULT_SECONDS = 30;
 
 const exitClassName = "rounded-full bg-paper px-8 py-3 font-medium text-ink";
 
-export function PhotoResult({ url }: { url: string }) {
+export type Verdict = "nice" | "naughty";
+
+const VERDICT_COPY: Record<Verdict, { title: string; line: string; cardClass: string }> = {
+  nice: {
+    title: "You're on the Nice list",
+    line: "Santa says keep it up!",
+    cardClass: "bg-nice text-paper",
+  },
+  naughty: {
+    title: "You're on the Naughty list",
+    line: "A little mischief this year.",
+    cardClass: "bg-naughty text-paper",
+  },
+};
+
+export function VerdictBanner({ verdict }: { verdict: Verdict }) {
+  const { title, line, cardClass } = VERDICT_COPY[verdict];
+  return (
+    <div
+      className={`sticky top-4 z-10 w-full max-w-md rounded-3xl px-6 py-4 text-center shadow-xl ${cardClass}`}
+    >
+      <p className="font-display text-3xl sm:text-4xl">{title}</p>
+      <p className="mt-1 text-sm opacity-90">{line}</p>
+    </div>
+  );
+}
+
+export function PhotoResult({ url, verdict }: { url: string; verdict?: Verdict }) {
   const router = useRouter();
   const routerRef = useRef(router);
   const [seconds, setSeconds] = useState(RESULT_SECONDS);
 
-  // Keep the latest router for the countdown callback without re-running the
-  // timer effect (refs must not be written during render).
   useEffect(() => {
     routerRef.current = router;
   }, [router]);
@@ -37,15 +62,14 @@ export function PhotoResult({ url }: { url: string }) {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col items-center gap-6 px-6 py-8">
+      {verdict ? <VerdictBanner verdict={verdict} /> : null}
       <p
         aria-live="polite"
-        className="sticky top-4 z-10 rounded-full bg-ink/85 px-6 py-3 text-center backdrop-blur"
+        className="sticky top-28 z-10 rounded-full bg-ink/85 px-6 py-3 text-center backdrop-blur"
       >
         <span className="font-display text-5xl tabular-nums">{seconds}</span>
         <span className="mt-1 block text-sm text-paper/70">seconds</span>
       </p>
-      {/* Tall, scrollable frame: the strip is portrait, so size it by height
-          (well beyond one viewport) instead of letterboxing it into one screen. */}
       <div className="relative aspect-[600/1697] h-[170dvh] max-w-[92vw] overflow-hidden rounded-[2rem] border-[12px] border-paper bg-black">
         <Image
           src={url}
