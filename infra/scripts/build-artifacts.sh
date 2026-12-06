@@ -170,9 +170,9 @@ NODE
       const handler = await import("./index.mjs"); assert.equal(typeof handler.handler, "function");
       if (existsSync("./node_modules/sharp")) {
         const {default: sharp} = await import("sharp");
-        const jpeg = await sharp({create:{width:1200,height:1600,channels:3,background:"#0b2a1e"}})
+        const jpeg = await sharp({create:{width:1200,height:3600,channels:3,background:"#0b2a1e"}})
           .composite([{input:await sharp({create:{width:100,height:100,channels:3,background:"red"}}).png().toBuffer(),left:55,top:83}]).jpeg().toBuffer();
-        assert.deepEqual(((m)=>[m.format,m.width,m.height])(await sharp(jpeg).metadata()), ["jpeg",1200,1600]);
+        assert.deepEqual(((m)=>[m.format,m.width,m.height])(await sharp(jpeg).metadata()), ["jpeg",1200,3600]);
       }
       console.log(JSON.stringify({nativeSmoke:true,node:process.versions.node,architecture:process.arch}));
     ' | tee "$RUN_DIR/$service/smoke.json"

@@ -81,7 +81,7 @@ beforeAll(async () => {
   store = createSessionStore(TABLE_NAME, ddb);
   images = await Promise.all(["#f00000", "#00f000", "#0000f0"].map((background) =>
     sharp({ create: { width: 400, height: 200, channels: 3, background } }).jpeg().toBuffer()));
-  frame = await sharp({ create: { width: 1200, height: 1600, channels: 4, background: "#00000000" } }).png().toBuffer();
+  frame = await sharp({ create: { width: 1200, height: 3600, channels: 4, background: "#00000000" } }).png().toBuffer();
 });
 afterAll(async () => {
   rawClient?.destroy();
@@ -142,9 +142,9 @@ describe("three-capture development processor", () => {
       Metadata: { verdict, photoid: PHOTO_ID, schemaversion: "2" } });
     expect(FINAL_CACHE_CONTROL).toBe("public, max-age=300");
     expect(extractVerdictFromMetadata(result.Metadata)).toBe(verdict);
-    expect(await sharp(result.Body).metadata()).toMatchObject({ format: "jpeg", width: 1200, height: 1600 });
+    expect(await sharp(result.Body).metadata()).toMatchObject({ format: "jpeg", width: 1200, height: 3600 });
     const { data, info } = await sharp(result.Body).raw().toBuffer({ resolveWithObject: true });
-    [283, 716, 1149].forEach((y, index) => {
+    [600, 1800, 3000].forEach((y, index) => {
       const offset = (y * info.width + 600) * info.channels;
       expect(data[offset + index]).toBeGreaterThan(220);
       expect(data[offset + (index + 1) % 3]).toBeLessThan(10);

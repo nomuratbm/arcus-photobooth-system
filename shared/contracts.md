@@ -4,7 +4,7 @@ This document defines the shared contracts between the kiosk frontend, backend L
 
 ## Three-capture amendment: authoritative target
 
-The user authorized implementation of **three captures inside one 1200×1600 final frame**, with one verdict from the equally weighted mean of the three capture ratios. The merged single-photo services do not supersede that decision.
+The user authorized implementation of **three captures inside one 1200×3600 final frame**, with one verdict from the equally weighted mean of the three capture ratios. The merged single-photo services do not supersede that decision.
 
 Implementation status: the user confirmed the required team sign-off. Shared coordination, versioned notifications, WebSocket resume, immutable sequential presigning, and both three-capture renderers are integrated in repository source. The active real handler uses Sharp without Bedrock, `work/`, or an unconditional counter, and the legacy Bedrock client, strip compositor, background/cutout loaders and `work/` writer have been deleted from the source tree; only the single-photo diagnostic runner (`src/pipeline.ts`) and the legacy `ServiceConfig` remain. The stub renders a framed contact sheet without hats. Kiosk/detector integration, Linux arm64 artifact acceptance, adoption, and rollout remain incomplete. Local verification is not deployment evidence; do not send v2 requests or resume messages to unchanged deployed services.
 
@@ -57,7 +57,7 @@ type PresignErrorCode = ErrorCode | 'ANALYSIS_CONFLICT' | 'SESSION_UNAVAILABLE';
 - Preserve the reviewed box policy: positive dimensions at most 1.5 times the respective image dimension; origins at least -0.5 times it; far edges at most 1.5 times it; intersection with the image is required.
 - Smile ratio: finite 0–5. This bound is validation, not a classification threshold; ratios can exceed 1. Each capture's ratio comes from `aggregateRatio` across its usable faces. Invalid/turned faces are excluded, not counted as zero; no usable face means no capture acceptance.
 - Final mean is across the **three capture ratios**, not all faces pooled together. For ratios 0.6, 0.9, 0.9, the mean is 0.8 regardless of the three face counts. Thresholds remain unchanged and uncalibrated until consenting-sample calibration is recorded.
-- Detect the exact mirrored JPEG bytes retained for upload/retry, not an earlier preview frame or a pre-encoding canvas. Dimensions and landmarks refer to those JPEG pixels. Native capture aspect ratio is retained; 1200×1600 describes the final canvas, not raw captures.
+- Detect the exact mirrored JPEG bytes retained for upload/retry, not an earlier preview frame or a pre-encoding canvas. Dimensions and landmarks refer to those JPEG pixels. Native capture aspect ratio is retained; 1200×3600 describes the final canvas, not raw captures.
 - Live preview landmarks stay in unmirrored video coordinates; mirror once for the overlay using the documented left/right convention. Live feedback uses the usable-face mean and approximately one-second median; this smoothed preview value is **not** the still-capture analysis.
 
 ### Storage and session coordination
@@ -112,7 +112,7 @@ DynamoDB TTL cleanup is asynchronous; validate lifetime in every state-changing 
 
 ### Result composition, resume, and delivery
 
-The real processor loads and normalizes all three accepted JPEGs, validates decode limits, applies hats to each, and contains them without distortion or cropping in index order on an opaque 1200×1600 canvas. Preserve real backgrounds. Initial slots are `(left,top,width,height)` = `(55,83,1090,408)`, `(55,516,1090,408)`, `(55,949,1090,408)`, with one consistent solid contain background. Apply the verdict frame once, last. Do not resize the legacy tall strip into this canvas.
+The real processor loads and normalizes all three accepted JPEGs, validates decode limits, applies hats to each, and contains them without distortion or cropping in index order on an opaque 1200×3600 canvas. Preserve real backgrounds. The three slots are not hardcoded: they are read from the frame art at asset-load time, where `src/compose/slots.ts` detects the frame's large transparent photo windows and scales them into canvas space. A frame must expose exactly three transparent windows, each taken as its bounding box because artwork may overlap a window's edges; a legacy frame with a single window is tiled into three equal slots, and any other count is a terminal `ASSET_MISSING`. The nice and naughty frames of one event must expose the same number of windows, and photos are laid out on the union of the two so a tighter opening never exposes the contain background. One consistent solid contain background. Apply the verdict frame once, last. Frames are resized to the canvas with `fit: 'fill'`, so frame art must be authored at 1200×3600 or it is distorted.
 
 The dev-only stub uses the same coordinator, dimensions, order, frames, stored aggregate verdict, metadata, and cache lifetime, but omits hats. It refuses `ENVIRONMENT=prod`; delay is an integer 0–5000 ms, default 2000. Exactly one processor receives raw notifications. Both reject malformed URI encoding, invalid/indexless keys, unexpected buckets, and expired sessions.
 
@@ -143,8 +143,8 @@ Every guest session uploads one 3:4 portrait photo identified by a lowercase UUI
 | Prefix | Pattern | Purpose | Written by | Read by |
 |---|---|---|---|---|
 | Raw photo | `raw/{photoId}.jpg` | Original captured still | Kiosk (direct presigned PUT) | `process-photo`, `process-photo-stub` |
-| Final photo | `final/{photoId}.jpg` | Composited 1200x1600 JPEG | `process-photo`, `process-photo-stub` | CloudFront, Kiosk, Admin `/print` |
-| Verdict frames | `assets/frames/{eventId}/nice.png`, `assets/frames/{eventId}/naughty.png` | 1200x1600 transparent PNG frames | Asset upload | `process-photo` |
+| Final photo | `final/{photoId}.jpg` | Composited 1200x3600 JPEG | `process-photo`, `process-photo-stub` | CloudFront, Kiosk, Admin `/print` |
+| Verdict frames | `assets/frames/{eventId}/nice.png`, `assets/frames/{eventId}/naughty.png` | 1200x3600 transparent PNG frames | Asset upload | `process-photo` |
 | Hat asset | `assets/hats/santa.png` | Transparent Santa hat PNG (818x671) | Asset upload | `process-photo` |
 
 ### Final object headers and metadata
@@ -381,7 +381,7 @@ Drawing rules:
 - Canvas calls `translate(cx, cy)`, calls `rotate(rotationRad)`, and then calls `drawImage(hat, ...hatDrawRect(size))`.
 - Sharp calls `resize(width, height)` in its own pipeline (Sharp always rotates before resizing inside one pipeline), then calls `rotate(rotationDeg)` with a transparent background, reads the rotated size back, and composites at `rotatedTopLeft(t, size, rotatedSize)`. Hats that extend past the image edge are cropped to the visible area before compositing.
 
-The hat asset at `assets/hats/santa.png` is an 818x671 transparent PNG with the fur brim centered along the bottom. Verdict frames are 1200x1600 transparent PNGs.
+The hat asset at `assets/hats/santa.png` is an 818x671 transparent PNG with the fur brim centered along the bottom. Verdict frames are 1200x3600 transparent PNGs whose three photo windows are fully transparent (alpha 0) so the compositor can locate them. Decorations may overlap a window's edges; the compositor uses each window's bounding box and unions the nice and naughty pair into one shared layout.
 
 ---
 

@@ -103,12 +103,13 @@ export function FramePicker() {
             key={frame.id}
             className={`rounded-xl bg-paper p-3 pb-4 text-ink shadow-2xl ${frame.tiltClass}`}
           >
-            <div className="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-ink/5">
+            {/* Frame art is a tall 1:3 strip, so the box is height-driven to match. */}
+            <div className="relative mx-auto aspect-[1/3] h-[42dvh] max-w-full overflow-hidden rounded-md bg-ink/5">
               <Image
                 src={frame.src}
                 alt={`${frame.label} frame preview`}
                 fill
-                sizes="220px"
+                sizes="300px"
                 className="object-contain"
               />
             </div>

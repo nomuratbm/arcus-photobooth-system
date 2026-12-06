@@ -1,10 +1,13 @@
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { ComposeError } from './errors.js';
-import type { Verdict, VerdictFrames } from './apply-frame.js';
+import { photoSlotsForFrame, unionSlots } from './slots.js';
+import type { Rect, Verdict, VerdictFrames } from './apply-frame.js';
 
 export interface ComposeAssets {
   hat: Buffer;
   frames: Required<VerdictFrames>;
+  /** The three photo slots shared by both verdict frames, in final-canvas pixel space. */
+  slots: readonly Rect[];
 }
 
 export type GetObjectFn = (bucket: string, key: string) => Promise<Buffer>;
@@ -77,7 +80,12 @@ export function loadFrameAsset(
  * Loads the hat and both verdict frames, fetching each from S3 at most once per
  * Lambda container.
  *
- * @throws ComposeError('ASSET_MISSING') if any asset does not exist.
+ * The two frames rarely share pixel-identical photo windows, so the session
+ * lays photos out on the union of both. They must still expose the same number
+ * of windows.
+ *
+ * @throws ComposeError('ASSET_MISSING') if any asset does not exist, or the verdict
+ * pair exposes a different photo window count.
  */
 export async function loadComposeAssets(
   bucket: string,
@@ -89,7 +97,8 @@ export async function loadComposeAssets(
     loadFrameAsset(bucket, eventId, 'nice', getObject),
     loadFrameAsset(bucket, eventId, 'naughty', getObject),
   ]);
-  return { hat, frames: { nice, naughty } };
+  const [niceSlots, naughtySlots] = await Promise.all([photoSlotsForFrame(nice), photoSlotsForFrame(naughty)]);
+  return { hat, frames: { nice, naughty }, slots: unionSlots(niceSlots, naughtySlots) };
 }
 
 export function getComposeAssetCacheSize(): number {

@@ -66,13 +66,13 @@ export function PhotoResult({ url, verdict }: { url: string; verdict?: Verdict }
         <span className="font-display text-5xl tabular-nums">{seconds}</span>
         <span className="mt-1 block text-sm text-paper/70">seconds</span>
       </p>
-      <div className="relative aspect-[600/1697] h-[170dvh] max-w-[92vw] overflow-hidden rounded-[2rem] border-[12px] border-paper bg-black">
+      <div className="relative aspect-[1/3] h-[170dvh] max-w-[92vw] overflow-hidden rounded-[2rem] border-[12px] border-paper bg-black">
         <Image
           src={url}
           alt="Finished photobooth photo in its frame"
           fill
           unoptimized
-          sizes="min(92vw, 61dvh)"
+          sizes="min(92vw, 57dvh)"
           className="object-contain"
         />
       </div>

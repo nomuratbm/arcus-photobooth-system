@@ -16,19 +16,19 @@ export interface VerdictFrames {
   naughty?: Buffer;
 }
 
-/** Final image size (portrait). Frames must be exactly this size. */
-export const OUTPUT_SIZE = Object.freeze({ width: 1200, height: 1600 });
+/** Final image size: the tall three-shot strip. Frames are resized to it. */
+export const OUTPUT_SIZE = Object.freeze({ width: 1200, height: 3600 });
 
 /**
- * The transparent photo window of assets/frames/default/{nice,naughty}.png
- * (measured: x 57..1142, y 85..1354), widened by 2 px on each side so the photo
- * tucks under the gold border with no gap.
+ * Legacy single-window geometry, kept for `photoFit: 'window'` (dev harness and
+ * its tests). Current frame art exposes three windows; the session pipeline
+ * composites into those and overlays the frame with `photoFit: 'canvas'`.
  */
 export const FRAME_WINDOW: Readonly<Rect> = Object.freeze({ left: 55, top: 83, width: 1090, height: 1274 });
 
 export interface ApplyFrameOptions {
   /**
-   * 'canvas' (default): cover-fit the photo to the full 1200×1600; the frame's
+   * 'canvas' (default): cover-fit the photo to the full 1200×3600; the frame's
    * border and verdict panel cover its edges.
    * 'window': cover-fit the photo into `window` only, so nothing of the photo is
    * hidden behind the verdict panel.
@@ -44,7 +44,7 @@ export interface ApplyFrameOptions {
  * Fits the photo to the output size and overlays the verdict frame on top of
  * everything (so the frame also covers any hat that reaches its border).
  *
- * @returns A lossless PNG, 1200×1600. The caller encodes the final JPEG.
+ * @returns A lossless PNG, 1200×3600. The caller encodes the final JPEG.
  * @throws ComposeError('ASSET_MISSING') if the frame for the verdict is missing.
  */
 export async function applyFrame(

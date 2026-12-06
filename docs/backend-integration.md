@@ -9,8 +9,8 @@ The authoritative target is the three-capture amendment in [`shared/contracts.md
 | Public contract | Versioned DTOs and schema-2 storage types verified; legacy types retained; user confirmed team sign-off | Dependent repository migrations may proceed |
 | Shared helpers | Implemented immutable shot analyses, atomic receipt sets, 45-second fenced leases, strongly consistent reads, durable final keys, schema-aware serialization, latest-connection delivery and resume | Native artifact and live acceptance remain gated |
 | Presign | Sequential indices 1–3, canonical analysis hashes, atomic equal-mean verdict with shot 3, signed conditional PUT, TTL-bound URLs, 409 conflicts | Kiosk and three-capture E2E consumer migration remain incomplete |
-| Real processor entry point | Shared coordinator and Sharp-only session pipeline; no active inference, work writes, or counter | Visual/hardware acceptance and compatible deployed replacement required; legacy diagnostic modules retained |
-| Reusable compositor | Existing normalization, hats, frame and cache integrated with three ordered contain slots on one 1200×1600 canvas; create-only final writer | Linux arm64 native smoke and production visual approval remain outstanding |
+| Real processor entry point | Shared coordinator and Sharp-only session pipeline; no active inference, work writes, or counter; the abandoned Bedrock background-removal path is deleted, leaving only the single-photo diagnostic runner | Visual/hardware acceptance and compatible deployed replacement required |
+| Reusable compositor | Existing normalization, hats, frame and cache integrated with three ordered contain slots on one 1200×3600 canvas; slots are detected from the frame art's transparent windows; create-only final writer | Linux arm64 native smoke and production visual approval remain outstanding |
 | Dev stub | Three-photo contact sheet, stored aggregate verdict, shared recovery, 300-second cache, production refusal and 0–5000 ms delay | Independently built Node 24 bundle; native Lambda ZIP acceptance remains blocked on Linux tooling |
 | Kiosk | Existing three-capture local-signing flow; detector not integrated | Analyze exact mirrored JPEGs, direct Lambda presign endpoint, signed headers, versioned results and resume |
 | Deployed dev | Node.js 24/arm64; TTL and `connectionId-index` already enabled; code parity not established | Adopt identities as-is before separately approved target updates |
@@ -30,7 +30,7 @@ The authoritative target is the three-capture amendment in [`shared/contracts.md
 4. On shot 3, atomically store `(r1+r2+r3)/3` and `verdictFor(mean)`, weighting captures equally regardless of face counts. Presign responses 1–2 omit verdict; response 3 carries the final aggregate verdict.
 5. Upload preserved bytes with returned `Content-Type: image/jpeg` and `If-None-Match: *`. URL expiry defaults to 180 seconds, supports 60–300, and cannot exceed remaining session lifetime. A 412 is accepted only for the same client's retry of its same preserved capture; retakes after acceptance need a new session.
 6. S3 arrivals add unique receipt-set members while collection stays connected. All three receipts/analyses allow a 45-second fenced finalizer lease; Lambda timeout is 30 seconds. Transient failures throw for retry, expired leases are reclaimable, and stale workers cannot commit terminal state. Retain durable done even if notification fails.
-7. Compose ordered slots `(55,83,1090,408)`, `(55,516,1090,408)`, `(55,949,1090,408)` inside one opaque 1200×1600 canvas using contain, hats per capture, and a single final verdict overlay. Save `final/{photoId}.jpg` with JPEG content type, verdict/photoid/schemaversion metadata, `public, max-age=300`, and `If-None-Match: *`. A 412 triggers HEAD validation of identity/verdict/content metadata, never an overwrite. Missing or mismatched recovery metadata remains retryable and observable.
+7. Compose the three slots detected from the frame art's transparent photo windows (`services/process-photo/src/compose/slots.ts`, scaled into canvas space as bounding boxes, then unioned across the nice and naughty pair) inside one opaque 1200×3600 canvas using contain, hats per capture, and a single final verdict overlay. A frame exposing anything other than three windows — or one legacy window, which is tiled into thirds — is a terminal `ASSET_MISSING`. Save `final/{photoId}.jpg` with JPEG content type, verdict/photoid/schemaversion metadata, `public, max-age=300`, and `If-None-Match: *`. A 412 triggers HEAD validation of identity/verdict/content metadata, never an overwrite. Missing or mismatched recovery metadata remains retryable and observable.
 8. Replay terminal results through `{action:'resume',photoId}` after socket open/reopen, only for the stored current connection. Done/error messages require `schemaVersion:2`; done includes key and verdict, error includes the existing four processor error codes. HTTP-only conflict codes are not processor errors.
 
 Validation retains the merged 32768-byte JSON limit, integer dimensions 1–16384, 1–20 faces, finite confidence 0–1, in-image five landmarks, noncoincident eyes, smile ratio 0–5, and bounded intersecting boxes. Add the 32-million-pixel cap and shared pose-usability checks without weakening existing bounds. Empty faces return 400/`NO_FACE`; entirely unusable or malformed analysis returns 400/`INVALID_ANALYSIS`.
@@ -39,7 +39,7 @@ Validation retains the merged 32768-byte JSON limit, integer dimensions 1–1638
 
 - Team sign-off is confirmed; shared coordination/resume, presign, real processor, and dev renderer repository migrations have passed their offline tests. The canonical contract specifies normalization/hash order, key/coordinate rules, errors, session fields, retention, and scoring. These checks do not clear upstream detector, native packaging, or live rollout gates.
 - The observed dev WebSocket `$default` route invokes **disconnect**. Client resume must not be enabled until the tested `$default` integration points to connect's resume branch. Do not send during the `$connect` handshake.
-- Update the E2E runner, fixtures, and client expectations together for three indexed uploads, omitted early verdicts, equal-mean final verdict, schema version, recovery, and 1200×1600 output. Existing single-photo E2E tests are not three-capture acceptance.
+- Update the E2E runner, fixtures, and client expectations together for three indexed uploads, omitted early verdicts, equal-mean final verdict, schema version, recovery, and 1200×3600 output. Existing single-photo E2E tests are not three-capture acceptance.
 - Build Node.js 24/arm64 artifacts with bundled SDK/shared code and matching locked Linux Sharp dependencies for both renderers, with the archive entry at `index.handler`. The historical Node 20/external-SDK packaging examples below are not approved release artifacts.
 - Keep as-is CloudFormation adoption separate from target updates; preserve endpoints, guest objects, effective legacy permissions, notifications, encryption, and runtime settings during import. TTL/GSI already exist in the observed dev deployment; do not recreate them. Production inventory remains unverified.
 - Target S3 CORS allows exact kiosk origin, PUT, Content-Type and If-None-Match. HTTP API CORS separately allows POST and Content-Type. CORS is browser policy, not authentication; no browser credentials or shared API secret.
@@ -128,7 +128,7 @@ Development processor stub (`services/process-photo-stub`):
 
 Sample fixtures and contracts:
 
-- `assets/frames/sample-event-001/frame.png`, `assets/backgrounds/sample-event-001/background.png`: Sample 1200x1600 PNG fixtures verified by `services/presign/test/assets.test.ts`.
+- `assets/frames/sample-event-001/frame.png`, `assets/backgrounds/sample-event-001/background.png`: Sample 1200x1600 PNG fixtures verified by `services/presign/test/assets.test.ts`. They predate the 1200x3600 canvas and are kept only as presign asset fixtures; the compositor stretches any frame to the canvas, so re-export them at 1200x3600 before using them for rendering.
 - `shared/contracts.md`, `docs/backend-integration.md`: Shared v2 contracts and this integration specification.
 
 ---
@@ -601,7 +601,7 @@ Attach `AWSLambdaBasicExecutionRole` (or equivalent CloudWatch Logs permissions)
 ### Print desk and assets owner (Tom)
 
 1. Load finished photos from `final/{photoId}.jpg` and read the verdict from S3 object metadata `x-amz-meta-verdict` (`nice` or `naughty`, read case-insensitively) in `/print`.
-2. Supply production 1200x1600 transparent PNG frames at `assets/frames/{eventId}/nice.png` and `assets/frames/{eventId}/naughty.png`, plus the 818x671 transparent hat asset at `assets/hats/santa.png`.
+2. Supply production 1200x3600 transparent PNG frames at `assets/frames/{eventId}/nice.png` and `assets/frames/{eventId}/naughty.png`, plus the 818x671 transparent hat asset at `assets/hats/santa.png`. Each frame must expose three fully transparent (alpha 0) photo windows; artwork may overlap a window's edges, since the compositor uses each window's bounding box. Both frames of a pair must expose the same number of windows — they need not be pixel-identical, because photos are laid out on the union of the two. Frames exported at any other size are stretched to fit the canvas.
 
 ---
 

@@ -30,3 +30,12 @@ export {
   type GetObjectFn,
 } from './assets.js';
 export { ComposeError, isComposeError, type ComposeErrorCode } from './errors.js';
+export {
+  detectPhotoWindows,
+  photoSlotsForFrame,
+  scaleRects,
+  tileIntoThirds,
+  unionSlots,
+  SLOT_COUNT,
+  type Size,
+} from './slots.js';

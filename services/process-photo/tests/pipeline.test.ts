@@ -8,6 +8,7 @@ import {
   FRAME_WINDOW,
   OUTPUT_SIZE,
   applyHats,
+  photoSlotsForFrame,
   type ComposeAssets,
   type Verdict,
 } from '../src/compose/index.js';
@@ -62,12 +63,13 @@ async function createTestAssets(): Promise<ComposeAssets> {
     return sharp(Buffer.from(svg)).png().toBuffer();
   };
 
+  const nice = await makeFrame('#0b4f2c');
+  const naughty = await makeFrame('#7a1218');
+
   return {
     hat,
-    frames: {
-      nice: await makeFrame('#0b4f2c'),
-      naughty: await makeFrame('#7a1218'),
-    },
+    frames: { nice, naughty },
+    slots: await photoSlotsForFrame(nice),
   };
 }
 
@@ -200,7 +202,7 @@ describe('pipeline orchestration', () => {
     const meta = await sharp(result.jpegBuffer).metadata();
     expect(meta.format).toBe('jpeg');
     expect(meta.width).toBe(1200);
-    expect(meta.height).toBe(1600);
+    expect(meta.height).toBe(3600);
   });
 
   it.each([
@@ -239,7 +241,7 @@ describe('pipeline orchestration', () => {
     expect(result.verdict).toBe(expected);
     expect(result.finalKey).toBe(`final/${photoId}.jpg`);
     expect(await sharp(result.jpegBuffer).metadata()).toMatchObject({
-      format: 'jpeg', width: 1200, height: 1600,
+      format: 'jpeg', width: 1200, height: 3600,
     });
     const pixel = await sharp(result.jpegBuffer).extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer();
     expect(expected === 'nice' ? pixel[1] > pixel[0] : pixel[0] > pixel[1]).toBe(true);

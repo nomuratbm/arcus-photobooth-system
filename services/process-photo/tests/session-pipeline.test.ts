@@ -1,15 +1,23 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
-import { applyFrame, applyHats, ComposeError, loadComposeAssets, clearComposeAssetCache } from '../src/compose/index.js';
+import { applyFrame, applyHats, ComposeError, loadComposeAssets, clearComposeAssetCache, photoSlotsForFrame, type Rect } from '../src/compose/index.js';
 import { createSessionPipeline, normalizeSessionShot, validateSessionRawPhoto } from '../src/session-pipeline.js';
 import type { SessionPipelineInput } from '../src/session-pipeline.js';
-import { SESSION_BACKGROUND, SESSION_SLOTS } from '../src/session-layout.js';
+import { SESSION_BACKGROUND } from '../src/session-layout.js';
 import type { FaceAnalysis, SessionShot } from '../../../shared/lib/index.js';
 
 let input: SessionPipelineInput;
 let hat: Buffer;
 let nice: Buffer;
 let naughty: Buffer;
+let slots: Rect[];
+
+/** The three photo windows the synthetic frame exposes, in canvas pixels. */
+const WINDOWS: Rect[] = [
+  { left: 60, top: 120, width: 1080, height: 900 },
+  { left: 60, top: 1140, width: 1080, height: 900 },
+  { left: 60, top: 2160, width: 1080, height: 900 },
+];
 const face = {
   box: { x: 20, y: 20, width: 100, height: 140 }, confidence: 1,
   leftEye: { x: 40, y: 65 }, rightEye: { x: 100, y: 65 }, nose: { x: 70, y: 90 },
@@ -17,10 +25,21 @@ const face = {
 };
 const jpeg = (width: number, height: number, background: string) =>
   sharp({ create: { width, height, channels: 3, background } }).jpeg({ quality: 95 }).toBuffer();
+/** Opaque frame art on the 1200x3600 canvas leaving exactly WINDOWS transparent. */
 async function frame(color: string) {
-  const footer = await sharp({ create: { width: 1200, height: 180, channels: 4, background: color } }).png().toBuffer();
-  return sharp({ create: { width: 1200, height: 1600, channels: 4, background: '#00000000' } })
-    .composite([{ input: footer, left: 0, top: 1420 }]).png().toBuffer();
+  const bands = [
+    { left: 0, top: 0, width: 1200, height: 120 },
+    { left: 0, top: 1020, width: 1200, height: 120 },
+    { left: 0, top: 2040, width: 1200, height: 120 },
+    { left: 0, top: 3060, width: 1200, height: 540 },
+    { left: 0, top: 0, width: 60, height: 3600 },
+    { left: 1140, top: 0, width: 60, height: 3600 },
+  ];
+  const pieces = await Promise.all(bands.map((band) =>
+    sharp({ create: { width: band.width, height: band.height, channels: 4, background: color } }).png().toBuffer()));
+  return sharp({ create: { width: 1200, height: 3600, channels: 4, background: '#00000000' } })
+    .composite(bands.map((band, index) => ({ input: pieces[index], left: band.left, top: band.top })))
+    .png().toBuffer();
 }
 async function pixels(buffer: Buffer) {
   const { data, info } = await sharp(buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -32,27 +51,28 @@ function near(actual: number[], expected: number[]) {
 beforeAll(async () => {
   hat = await sharp({ create: { width: 80, height: 40, channels: 4, background: '#ff00ff' } }).png().toBuffer();
   [nice, naughty] = await Promise.all([frame('#ffff00'), frame('#00ffff')]);
+  slots = await photoSlotsForFrame(nice);
   const shots = await Promise.all(([['#f00000', 400, 200], ['#00f000', 200, 400], ['#0000f0', 1090, 408]] as const)
     .map(async ([color, width, height], index): Promise<SessionShot> => ({ index: (index + 1) as 1 | 2 | 3,
       image: await jpeg(width, height, color), analysis: { width, height, smileRatio: 0.8, faces: [face] } })));
   input = { bucket: 'test-bucket', eventId: 'default', verdict: 'nice', shots: shots as [SessionShot, SessionShot, SessionShot] };
 });
-const assets = () => ({ hat, frames: { nice, naughty } });
+const assets = () => ({ hat, frames: { nice, naughty }, slots });
 
-describe('three-capture 1200x1600 compositor', () => {
+describe('three-capture 1200x3600 compositor', () => {
   it.each(['nice', 'naughty'] as const)('contains all three native-aspect backgrounds in order with the %s frame', async (verdict) => {
     const run = createSessionPipeline({ loadAssets: async () => assets(), applyHats: async (image) => image });
     const result = await run({ ...input, verdict });
-    expect(result).toMatchObject({ width: 1200, height: 1600, verdict });
+    expect(result).toMatchObject({ width: 1200, height: 3600, verdict });
     const image = await pixels(result.jpegBuffer);
-    expect(await sharp(result.jpegBuffer).metadata()).toMatchObject({ format: 'jpeg', width: 1200, height: 1600, hasAlpha: false });
+    expect(await sharp(result.jpegBuffer).metadata()).toMatchObject({ format: 'jpeg', width: 1200, height: 3600, hasAlpha: false });
+    expect(slots).toEqual(WINDOWS);
     const colors = [[240, 0, 0], [0, 240, 0], [0, 0, 240]];
-    SESSION_SLOTS.forEach((slot, i) => near(image.at(600, slot.top + 300), colors[i]));
-    near(image.at(60, 300), Object.values(SESSION_BACKGROUND));
-    near(image.at(480, 700), Object.values(SESSION_BACKGROUND));
-    near(image.at(510, 700), colors[1]);
-    near(image.at(70, 1200), colors[2]);
-    near(image.at(600, 1500), verdict === 'nice' ? [255, 255, 0] : [0, 255, 255]);
+    const verdictColor = verdict === 'nice' ? [255, 255, 0] : [0, 255, 255];
+    slots.forEach((slot, i) => near(image.at(600, slot.top + Math.round(slot.height / 2)), colors[i]));
+    near(image.at(600, 200), Object.values(SESSION_BACKGROUND));
+    near(image.at(600, 1080), verdictColor);
+    near(image.at(600, 3300), verdictColor);
   });
 
   it('normalizes and hats each capture before applying one last frame overlay', async () => {
@@ -62,7 +82,7 @@ describe('three-capture 1200x1600 compositor', () => {
     });
     const frameStage = vi.fn(async (...args: Parameters<typeof applyFrame>) => {
       order.push('frame');
-      expect(await sharp(args[0]).metadata()).toMatchObject({ width: 1200, height: 1600 });
+      expect(await sharp(args[0]).metadata()).toMatchObject({ width: 1200, height: 3600 });
       return applyFrame(...args);
     });
     const loadAssets = vi.fn(async () => { order.push('assets'); return assets(); });
@@ -71,7 +91,7 @@ describe('three-capture 1200x1600 compositor', () => {
     expect(loadAssets).toHaveBeenCalledExactlyOnceWith('test-bucket', 'default');
     expect(frameStage).toHaveBeenCalledTimes(1);
     const image = await pixels(result.jpegBuffer);
-    for (const slot of SESSION_SLOTS) {
+    for (const slot of slots) {
       let magenta = 0;
       for (let y = slot.top; y < slot.top + slot.height; y++) {
         for (let x = slot.left; x < slot.left + slot.width; x++) {
@@ -90,8 +110,8 @@ describe('three-capture 1200x1600 compositor', () => {
       ...input, shots: [{ ...input.shots[0], image: edge }, input.shots[1], input.shots[2]],
     });
     const image = await pixels(result.jpegBuffer);
-    // 400x200 contains as 816x408, centered at x=192 within the 1090-wide slot.
-    for (const [x, y] of [[200, 280], [1000, 280], [600, 90], [600, 480]]) near(image.at(x, y), [255, 255, 255]);
+    // 400x200 contains as 1080x540, vertically centred in the first 1080x900 window.
+    for (const [x, y] of [[73, 570], [1127, 570], [600, 313], [600, 827]]) near(image.at(x, y), [255, 255, 255]);
   });
 
   it('rejects missing/out-of-order shots and unsafe event IDs before asset reads', async () => {

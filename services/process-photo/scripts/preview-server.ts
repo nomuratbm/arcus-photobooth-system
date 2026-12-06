@@ -845,7 +845,7 @@ const HTML_PAGE = `<!doctype html>
           <button class="seg-option" id="btnNaughty">Naughty List Frame</button>
         </div>
         <div class="segmented" role="group" aria-label="Photo fit mode">
-          <button class="seg-option active-spruce" id="btnFitCanvas">Full Bleed (1200×1600)</button>
+          <button class="seg-option active-spruce" id="btnFitCanvas">Full Bleed (1200×3600)</button>
           <button class="seg-option" id="btnFitWindow">Window Inset (1090×1274)</button>
         </div>
       </div>
@@ -984,9 +984,9 @@ const HTML_PAGE = `<!doctype html>
         <figure class="proof-column" id="sharpCard">
           <div class="proof-caption-top">
             <h3>Lambda Sharp Final Composite</h3>
-            <span id="sharpTimeBadge">1200 × 1600 px</span>
+            <span id="sharpTimeBadge">1200 × 3600 px</span>
           </div>
-          <img id="finalImg" class="final-proof-img" alt="Final 1200x1600 JPEG rendered by Sharp" />
+          <img id="finalImg" class="final-proof-img" alt="Final 1200x3600 JPEG rendered by Sharp" />
         </figure>
       </div>
 
@@ -1220,7 +1220,7 @@ const HTML_PAGE = `<!doctype html>
         // Frame Opening Boundary Guide (warm spruce & parchment hairline, no neon)
         if (chkSafeZone.checked) {
           const sx = cw / 1200;
-          const sy = ch / 1600;
+          const sy = ch / 3600;
           handlesCtx.save();
           handlesCtx.strokeStyle = '#F7F3EB';
           handlesCtx.lineWidth = 1.5;
@@ -1471,7 +1471,7 @@ const HTML_PAGE = `<!doctype html>
       finalImg.src = currentFinalUrl;
       sharpCompareImg.src = currentFinalUrl;
       btnDownloadFinal.href = currentFinalUrl;
-      sharpTimeBadge.textContent = \`1200 × 1600 px · \${serverMs} ms\`;
+      sharpTimeBadge.textContent = \`1200 × 3600 px · \${serverMs} ms\`;
       tdTime.textContent = \`\${serverMs} ms\`;
       updateCompareClip();
     }

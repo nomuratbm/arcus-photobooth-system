@@ -31,8 +31,8 @@ export function PhotoGrid({
             key={photo.photoId}
             className={[
               "print-card relative overflow-hidden rounded-2xl bg-white",
-              // Strips are tall portraits; raw shots are landscape camera frames.
-              isRaw ? "aspect-video" : "aspect-[600/1697]",
+              // Final strips are tall 1:3 portraits; raw shots are landscape camera frames.
+              isRaw ? "aspect-video" : "aspect-[1/3]",
               selected ? "print-selected ring-4 ring-amber" : "opacity-60",
               selected && i === lastSelectedIndex ? "print-last" : "",
             ].join(" ")}

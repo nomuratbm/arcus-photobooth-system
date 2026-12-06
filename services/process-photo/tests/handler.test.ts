@@ -67,7 +67,7 @@ beforeEach(() => {
   vi.mocked(dynamodbModule.getProcessorSessionStore).mockReturnValue(store);
   vi.mocked(s3Module.readSessionRawPhoto).mockImplementation(async (_bucket, key) => images[Number(key.at(-5)) - 1]);
   vi.mocked(s3Module.saveFinalJpegToS3).mockResolvedValue(`final/${ID}.jpg`);
-  vi.mocked(pipeline.processSessionPipeline).mockResolvedValue({ jpegBuffer: Buffer.from('final'), width: 1200, height: 1600, verdict: 'nice' });
+  vi.mocked(pipeline.processSessionPipeline).mockResolvedValue({ jpegBuffer: Buffer.from('final'), width: 1200, height: 3600, verdict: 'nice' });
   vi.mocked(websocketModule.notifySessionResult).mockResolvedValue({ delivered: false, reason: 'no_connection' });
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });

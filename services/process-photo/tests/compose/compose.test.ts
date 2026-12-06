@@ -49,8 +49,8 @@ async function createTestHat(width = 818, height = 671): Promise<Buffer> {
 }
 
 /**
- * Transparent 1200×1600 verdict frame with an opaque border and bottom verdict panel,
- * leaving FRAME_WINDOW transparent in the middle.
+ * Transparent verdict frame on the output canvas with an opaque border and
+ * bottom verdict panel, leaving FRAME_WINDOW transparent in the middle.
  */
 async function createTestFrame(colorHex: string): Promise<Buffer> {
   const { width, height } = OUTPUT_SIZE;
@@ -187,7 +187,7 @@ describe('applyHats', () => {
 });
 
 describe('applyFrame', () => {
-  it('cover-fits to 1200×1600 and overlays the verdict frame on top of hats (canvas mode)', async () => {
+  it('cover-fits to 1200×3600 and overlays the verdict frame on top of hats (canvas mode)', async () => {
     const photo = await createBasePhoto(900, 1200);
     const hat = await createTestHat();
     // Place face near top so the hat reaches into the top border region (y < 83)
@@ -202,7 +202,7 @@ describe('applyFrame', () => {
     const niceOut = await applyFrame(withHats, 'nice', frames);
     const meta = await sharp(niceOut).metadata();
     expect(meta.width).toBe(1200);
-    expect(meta.height).toBe(1600);
+    expect(meta.height).toBe(3600);
 
     // Top border (y = 20) must be the frame's dark green (#0b4f2c), covering the hat underneath
     const [fr, fg, fb] = await pixelAt(niceOut, 600, 20);

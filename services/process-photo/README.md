@@ -31,7 +31,7 @@ sequenceDiagram
     Lambda->>S3: Read raw/{photoId}/{1,2,3}.jpg (after shot 3)
     Lambda->>Lambda: normalizeRawPhoto (EXIF orientation + landmark alignment)
     Lambda->>Lambda: applyHats per shot (Santa hat on every detected face)
-    Lambda->>Lambda: composeSessionPhotos (three shots on the 1200x1600 canvas)
+    Lambda->>Lambda: composeSessionPhotos (three shots on the 1200x3600 canvas)
     Lambda->>Lambda: applyFrame with the session verdict (nice / naughty)
     Lambda->>S3: PutObject final/{photoId}.jpg (image/jpeg, If-None-Match: *)
     Lambda->>DDB: Mark session done
@@ -51,7 +51,7 @@ sequenceDiagram
 | 4 | Orientation + landmark normalization | `src/normalize.ts` (`normalizeRawPhoto`) | No pixel content is replaced |
 | 5 | Smile scoring → verdict | `shared/scoring` (`computeSmileRatio`, `aggregateRatio`, `verdictFor`) | Applied by `services/presign` at accept time; the session mean must equal the stored `smileRatio` |
 | 6 | Santa hat on every detected face | `src/compose/apply-hats.ts` (`applyHats`) | Per shot, before layout |
-| 7 | Three shots appended onto the canvas | `src/session-layout.ts` (`composeSessionPhotos`) | 1200×1600, three 1090×408 slots, `fit: 'contain'` so nothing is cropped and backgrounds stay intact |
+| 7 | Three shots appended onto the canvas | `src/session-layout.ts` (`composeSessionPhotos`) | 1200×3600; the three slots come from the frame art (see Assets), `fit: 'contain'` so nothing is cropped and backgrounds stay intact |
 | 8 | Verdict frame overlaid once | `src/compose/apply-frame.ts` (`applyFrame`, `photoFit: 'canvas'`) | `assets/frames/{eventId}/{nice\|naughty}.png` |
 | 9 | Encode final JPEG | `src/session-pipeline.ts` | mozjpeg, quality 90 |
 | 10 | Write `final/{photoId}.jpg` | `src/s3.ts` (`saveFinalJpegToS3`) | `If-None-Match: *` keeps retries from overwriting |
@@ -70,6 +70,28 @@ sequenceDiagram
 Assets are cached in memory across warm invocations. A missing hat or frame raises
 `ASSET_MISSING` (terminal); permission and network failures stay retryable.
 No background assets are read by this service.
+
+### Photo windows come from the frame art
+
+`src/compose/slots.ts` finds the photo slots at load time instead of hardcoding them:
+it reads the frame PNG, flood-fills the fully transparent (alpha 0) regions, keeps the
+large ones, and scales their bounding boxes into the 1200×3600 canvas.
+
+A window is its bounding box, not its exact transparent shape. Real artwork hangs
+garland, bows and cookies over the edges of an opening, and the frame is composited on
+top of the photos, so the overlap simply covers a few photo pixels.
+
+| Frame art | Result |
+|---|---|
+| Exactly three windows | Used as authored, top to bottom |
+| One large window (legacy art) | Tiled into three equal stacked slots |
+| Anything else | Terminal `ASSET_MISSING` |
+
+The nice and naughty frames of one event must expose the same *number* of windows. They
+need not be pixel-identical: the session lays photos out on the union of both, so a
+tighter opening never lets the contain background show beside a photo. Frames are
+resized to the canvas with `fit: 'fill'`, so art should be authored at 1200×3600; other
+sizes are stretched.
 
 ---
 

@@ -13,7 +13,7 @@ export type { SessionShot } from '../../../shared/lib/index.js';
 export interface SessionPipelineResult {
   jpegBuffer: Buffer;
   width: 1200;
-  height: 1600;
+  height: 3600;
   verdict: Verdict;
 }
 export const MAX_SESSION_IMAGE_PIXELS = 32_000_000;
@@ -89,7 +89,7 @@ export function createSessionPipeline(deps: SessionPipelineDependencies = {}) {
       const normalized = await normalizeSessionShot(shot.image, shot.analysis);
       images.push(await (deps.applyHats ?? applyHats)(normalized.buffer, normalized.faces, assets.hat));
     }
-    const canvas = await composeSessionPhotos(images as [Buffer, Buffer, Buffer]);
+    const canvas = await composeSessionPhotos(images as [Buffer, Buffer, Buffer], assets.slots);
     // Canvas already has the final dimensions: applyFrame overlays once without changing slot geometry.
     const framed = await (deps.applyFrame ?? applyFrame)(canvas, input.verdict, assets.frames, { photoFit: 'canvas' });
     const jpegBuffer = await sharp(framed).flatten({ background: '#0b2a1e' })

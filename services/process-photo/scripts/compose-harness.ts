@@ -109,7 +109,7 @@ async function createFallbackFrame(verdict: Verdict): Promise<Buffer> {
            M${w.left},${w.top} V${w.top + w.height} H${w.left + w.width} V${w.top} Z" />
       <rect x="${w.left}" y="${w.top}" width="${w.width}" height="${w.height}" fill="none" stroke="${accent}" stroke-width="4" />
       <text x="${width / 2}" y="52" text-anchor="middle" fill="#f7f2e8" font-family="Georgia, serif" font-size="24" letter-spacing="5">ARCUS · X-MAS EDITION</text>
-      <text x="${width / 2}" y="1490" text-anchor="middle" fill="#ffffff" font-family="Georgia, serif" font-weight="bold" font-size="78" letter-spacing="6">${title}</text>
+      <text x="${width / 2}" y="${height - 110}" text-anchor="middle" fill="#ffffff" font-family="Georgia, serif" font-weight="bold" font-size="78" letter-spacing="6">${title}</text>
     </svg>
   `;
   return sharp(Buffer.from(svg)).png().toBuffer();
