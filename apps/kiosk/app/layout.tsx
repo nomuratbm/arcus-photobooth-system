@@ -1,5 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Mountains_of_Christmas, Outfit } from "next/font/google";
+import { IdleReset } from "@/components/idle-reset";
+import { KioskGuard } from "@/components/kiosk-guard";
 import "./globals.css";
 
 const display = Mountains_of_Christmas({
@@ -21,6 +23,13 @@ export const metadata: Metadata = {
   description: "Take a photo and find out if you are on the Nice or Naughty list.",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -28,7 +37,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable}`}>
-      <body>{children}</body>
+      <body>
+        <KioskGuard />
+        <IdleReset />
+        {children}
+      </body>
     </html>
   );
 }

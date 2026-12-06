@@ -1,18 +1,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   DEFAULT_TURNED_FACE_THRESHOLD,
   aggregateRatio,
   checkTurnedFace,
+  computeSmileRatio,
   evaluateFace,
   evaluateFaces,
   isFaceTurned,
   validateTurnedFaceThreshold,
+  verdictFor,
   type Face,
   type FaceEvaluation,
   type Point,
+  type PoseLandmarks,
+  type SmileLandmarks,
   type TurnedFaceResult,
 } from '../index.js';
 
@@ -197,6 +201,84 @@ describe('checkTurnedFace & Euclidean geometry', () => {
   });
 });
 
+describe('pose-aware input and output contracts', () => {
+  it('retains four-landmark ratios but requires a nose for every pose-aware API', () => {
+    const minimal: SmileLandmarks = {
+      leftEye: { x: 0, y: 0 },
+      rightEye: { x: 10, y: 0 },
+      mouthLeft: { x: 2, y: 5 },
+      mouthRight: { x: 8, y: 5 },
+    };
+    expect(computeSmileRatio(minimal)).toBeCloseTo(0.6, 12);
+
+    // These assertions also exercise defensive handling of untyped runtime callers.
+    // @ts-expect-error Pose checks require a nose, unlike raw smile-ratio calculation.
+    expect(checkTurnedFace(minimal).valid).toBe(false);
+    // @ts-expect-error The predicate also requires a nose.
+    expect(isFaceTurned(minimal)).toBe(false);
+    // @ts-expect-error Evaluation must reject the optional-nose contract at compile time.
+    expect(evaluateFace(minimal)).toMatchObject({
+      valid: false, isUsable: false, smileRatio: null,
+      unusableReason: 'invalid_face_geometry',
+    });
+    // @ts-expect-error Batch evaluation must require nose-bearing inputs too.
+    expect(evaluateFaces([minimal])[0].isUsable).toBe(false);
+    // @ts-expect-error Aggregation must not advertise support for four-landmark inputs.
+    expect(aggregateRatio([minimal])).toBeNull();
+
+    const withNose: PoseLandmarks = { ...minimal, nose: { x: 5, y: 4 } };
+    expect(evaluateFace(withNose).isUsable).toBe(true);
+    expect(aggregateRatio([withNose])).toBeCloseTo(0.6, 12);
+  });
+
+  it('preserves minimal and full input shapes without inventing detector metadata', () => {
+    const minimal = {
+      leftEye: { x: 0, y: 0 }, rightEye: { x: 10, y: 0 },
+      nose: { x: 5, y: 4 },
+      mouthLeft: { x: 2, y: 5 }, mouthRight: { x: 8, y: 5 },
+    } satisfies PoseLandmarks;
+    const evaluation = evaluateFace(minimal);
+    expectTypeOf(evaluation.face).toEqualTypeOf<typeof minimal>();
+    expectTypeOf<FaceEvaluation['face']>().toEqualTypeOf<PoseLandmarks>();
+    // @ts-expect-error A landmark-only evaluation does not promise a full detector Face.
+    const full: Face = evaluation.face;
+    expect(full).toBe(minimal);
+    expect(evaluation.face).not.toHaveProperty('box');
+    expect(evaluation.face).not.toHaveProperty('confidence');
+
+    const face = makeFace();
+    const faces: readonly Face[] = [face];
+    const result = evaluateFaces(faces);
+    expectTypeOf(result).toEqualTypeOf<FaceEvaluation<Face>[]>();
+    expectTypeOf(evaluateFace(face).face).toEqualTypeOf<Face>();
+    expect(result[0].face).toBe(face);
+    expect(aggregateRatio(faces)).toBeCloseTo(0.6, 12);
+  });
+
+  it('rejects malformed noses at runtime without affecting valid siblings', () => {
+    for (const nose of [undefined, null, 'nose', {}, { x: NaN, y: 4 }, { x: 5, y: Infinity }]) {
+      const malformed = { ...makeFace(), nose } as unknown as PoseLandmarks;
+      expect(evaluateFace(malformed)).toMatchObject({
+        valid: false, isUsable: false, smileRatio: null,
+        unusableReason: 'invalid_face_geometry',
+      });
+      expect(aggregateRatio([malformed])).toBeNull();
+      expect(aggregateRatio([malformed, makeFace()])).toBeCloseTo(0.6, 12);
+    }
+  });
+
+  it('keeps invalid smile geometry unusable even when the pose is acceptable', () => {
+    const invalidSmile = { ...makeFace(), mouthRight: undefined } as unknown as Face;
+    expect(evaluateFace(invalidSmile)).toMatchObject({
+      valid: false, isUsable: false, smileRatio: null,
+      turnedFace: { valid: true, isUsable: true },
+      unusableReason: 'invalid_face_geometry',
+    });
+    expect(aggregateRatio([invalidSmile])).toBeNull();
+    expect(evaluateFaces(null as unknown as Face[])).toEqual([]);
+  });
+});
+
 describe('evaluateFace, evaluateFaces, and aggregateRatio integration', () => {
   it('E & F. evaluates multiple faces independently, marks turned faces unusable, and exposes turnedFace for Isaac hints', () => {
     const usable = makeFace({
@@ -271,6 +353,59 @@ describe('evaluateFace, evaluateFaces, and aggregateRatio integration', () => {
     expect(res.isUsable).toBe(false);
     expect(res.unusableReason).toBe('zero_eye_distance');
   });
+
+  it('feeds only usable-face averages into the preserved verdict API', () => {
+    const narrow = makeFace(); // 0.6
+    const wide = makeFace({ mouthLeft: { x: 150, y: 270 }, mouthRight: { x: 250, y: 270 } });
+    const turned = makeFace({ nose: { x: 290, y: 220 }, mouthRight: { x: 370, y: 270 } });
+    const ratio = aggregateRatio([narrow, wide, turned]);
+    expect(ratio).toBeCloseTo(0.8, 12);
+    expect(verdictFor(ratio)).toBe('nice');
+    expect(verdictFor(aggregateRatio([narrow, turned]))).toBe('naughty');
+    expect(verdictFor(aggregateRatio([turned]))).toBeNull();
+    expect(verdictFor(aggregateRatio([]))).toBeNull();
+  });
+
+  it('applies threshold overrides consistently and rejects invalid configuration', () => {
+    const face = makeFace(); // nose offset / eye distance = 0.4
+    expect(evaluateFace(face, 0.3).isUsable).toBe(false);
+    expect(evaluateFaces([face], 0.3)[0].isUsable).toBe(false);
+    expect(aggregateRatio([face], 0.3)).toBeNull();
+    expect(aggregateRatio([face], 0.4)).toBeCloseTo(0.6, 12);
+    const turned = makeFace({ nose: { x: 290, y: 220 } });
+    expect(aggregateRatio([turned], 1)).toBeCloseTo(0.6, 12);
+    for (const threshold of [0, -1, NaN, Infinity, -Infinity]) {
+      expect(() => evaluateFace(face, threshold)).toThrow(RangeError);
+      expect(() => evaluateFaces([], threshold)).toThrow(RangeError);
+      expect(() => aggregateRatio([], threshold)).toThrow(RangeError);
+    }
+  });
+
+  it.each([-135, -37, 0, 30, 90, 180])(
+    'preserves group filtering, ratios, and verdicts through %s-degree roll, scale, and mirroring',
+    (angle) => {
+      const usable = makeFace();
+      const turned = makeFace({ nose: { x: 290, y: 220 } });
+      for (const scale of [0.25, 1, 3]) {
+        for (const mirror of [-1, 1]) {
+          const transform = (face: Face): Face => {
+            const rotated = rotateFace(face, { x: 0, y: 0 }, angle);
+            const point = (p: Point): Point => ({ x: mirror * p.x * scale + 800, y: p.y * scale - 40 });
+            return {
+              ...rotated,
+              leftEye: point(rotated.leftEye), rightEye: point(rotated.rightEye),
+              nose: point(rotated.nose),
+              mouthLeft: point(rotated.mouthLeft), mouthRight: point(rotated.mouthRight),
+            };
+          };
+          const faces = [transform(usable), transform(turned)];
+          expect(evaluateFaces(faces).map((result) => result.isUsable)).toEqual([true, false]);
+          expect(aggregateRatio(faces)).toBeCloseTo(0.6, 12);
+          expect(verdictFor(aggregateRatio(faces))).toBe('naughty');
+        }
+      }
+    },
+  );
 
   it('has zero runtime dependencies and no browser, DOM, or AWS imports in turnedFace.ts', () => {
     const content = fs.readFileSync(path.join(SCORING_DIR, 'turnedFace.ts'), 'utf8');

@@ -12,7 +12,9 @@
     "types.ts",
     "computeSmileRatio.ts",
     "turnedFace.ts",
-    "aggregateRatio.ts"
+    "aggregateRatio.ts",
+    "config.ts",
+    "verdictFor.ts"
   ],
   "exclude": [
     "node_modules",

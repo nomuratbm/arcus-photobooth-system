@@ -7,11 +7,11 @@ import {
   isValidPoint,
 } from './computeSmileRatio.js';
 import type {
-  Face,
   FaceEvaluation,
   FaceUnusableReason,
   Point,
-  SmileLandmarks,
+  PoseLandmarks,
+  TurnedFaceLandmarks,
   TurnedFaceResult,
 } from './types.js';
 
@@ -79,8 +79,7 @@ function classifyInvalidEyeOrFace(face: unknown): FaceUnusableReason {
  * `isUsable: false` with `unusableReason: 'face_turned_too_far'`.
  */
 export function checkTurnedFace(
-  face: Pick<Face, 'leftEye' | 'rightEye' | 'nose'> &
-    Partial<Pick<Face, 'box' | 'confidence'>>,
+  face: TurnedFaceLandmarks,
   threshold: number = DEFAULT_TURNED_FACE_THRESHOLD
 ): TurnedFaceResult {
   const maxRatio = validateTurnedFaceThreshold(threshold);
@@ -160,8 +159,7 @@ export function checkTurnedFace(
  * exceeds the turned-face threshold.
  */
 export function isFaceTurned(
-  face: Pick<Face, 'leftEye' | 'rightEye' | 'nose'> &
-    Partial<Pick<Face, 'box' | 'confidence'>>,
+  face: TurnedFaceLandmarks,
   threshold: number = DEFAULT_TURNED_FACE_THRESHOLD
 ): boolean {
   const result = checkTurnedFace(face, threshold);
@@ -173,15 +171,12 @@ export function isFaceTurned(
  * producing one unified usability result that Isaac's hints and `aggregateRatio`
  * can both consume without duplicating validation.
  */
-export function evaluateFace(
-  face: SmileLandmarks,
+export function evaluateFace<TFace extends PoseLandmarks>(
+  face: TFace,
   threshold: number = DEFAULT_TURNED_FACE_THRESHOLD
-): FaceEvaluation {
+): FaceEvaluation<TFace> {
   const maxRatio = validateTurnedFaceThreshold(threshold);
-  const turnedFace = checkTurnedFace(
-    face as Pick<Face, 'leftEye' | 'rightEye' | 'nose'>,
-    maxRatio
-  );
+  const turnedFace = checkTurnedFace(face, maxRatio);
   const smileRatio = computeSmileRatio(face);
 
   if (!turnedFace.valid || smileRatio === null) {
@@ -191,7 +186,7 @@ export function evaluateFace(
         : 'invalid_face_geometry';
 
     return {
-      face: face as Face,
+      face,
       valid: false,
       isUsable: false,
       smileRatio: null,
@@ -202,7 +197,7 @@ export function evaluateFace(
 
   if (turnedFace.isTurnedTooFar) {
     return {
-      face: face as Face,
+      face,
       valid: true,
       isUsable: false,
       smileRatio,
@@ -212,7 +207,7 @@ export function evaluateFace(
   }
 
   return {
-    face: face as Face,
+    face,
     valid: true,
     isUsable: true,
     smileRatio,
@@ -224,10 +219,10 @@ export function evaluateFace(
  * Evaluates multiple faces independently so one invalid or turned face never
  * corrupts sibling face evaluations.
  */
-export function evaluateFaces(
-  faces: readonly SmileLandmarks[],
+export function evaluateFaces<TFace extends PoseLandmarks>(
+  faces: readonly TFace[],
   threshold: number = DEFAULT_TURNED_FACE_THRESHOLD
-): FaceEvaluation[] {
+): FaceEvaluation<TFace>[] {
   const maxRatio = validateTurnedFaceThreshold(threshold);
   if (!Array.isArray(faces)) {
     return [];

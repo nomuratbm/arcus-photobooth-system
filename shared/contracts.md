@@ -155,7 +155,21 @@ Hat asset: `assets/hats/santa.png` (818×671, transparent), with the fur brim ce
 
 ## 7. Smile Scoring (`shared/scoring`)
 
-`computeSmileRatio(face)` measures relative smile width for one `Face` in pixel coordinates, and `aggregateRatio(faces)` combines ratios across multiple faces. Both are pure TypeScript functions with no browser, DOM, AWS SDK, or Lambda runtime dependencies.
+`computeSmileRatio(face)` measures relative smile width in pixel coordinates, and `aggregateRatio(faces)` combines ratios across pose-usable faces. Both are pure TypeScript functions with no browser, DOM, AWS SDK, or Lambda runtime dependencies.
+
+### Input contracts
+
+- `computeSmileRatio` accepts `SmileLandmarks`: eyes and mouth corners are required; nose, box, and confidence are optional. It measures smile width without filtering pose.
+- `checkTurnedFace` and `isFaceTurned` accept `TurnedFaceLandmarks`: both eyes and the nose are required; box and confidence are optional.
+- `evaluateFace`, `evaluateFaces`, and `aggregateRatio` require `PoseLandmarks`: both eyes, both mouth corners, and the nose. Every full `Face` satisfies this contract.
+- `FaceEvaluation<TFace>` preserves the supplied landmark shape and object reference; it does not invent a box or confidence for minimal inputs.
+- Migration from the earlier aggregation API: callers typed as `SmileLandmarks[]` must supply and validate nose landmarks before pose-aware aggregation. Four-landmark inputs remain supported by `computeSmileRatio` only. Untyped malformed inputs are rejected as unusable at runtime.
+
+### Turned-face filtering
+
+`checkTurnedFace` measures the Euclidean nose-to-eye-midpoint distance divided by eye distance. A ratio strictly greater than the configured threshold is unusable (`face_turned_too_far`); equality is usable. The geometry is invariant to roll, uniform scale, translation, and reflection. Invalid geometry and zero eye distance are unusable with separate reason codes.
+
+`DEFAULT_TURNED_FACE_THRESHOLD` is **0.75, an uncalibrated placeholder**. This is a geometric heuristic, not a measured head-pose angle. Real-photo calibration and live kiosk integration remain separate work; the existing three-shot handler is unchanged.
 
 ### Smile ratio formula
 
@@ -179,6 +193,6 @@ distance(A, B) = sqrt((Bx - Ax)^2 + (By - Ay)^2)
 aggregateRatio = sum(usableFaceRatios) / numberOfUsableFaces
 ```
 
-- Uses the **arithmetic mean** across all usable faces (`computeSmileRatio(face) !== null`).
+- Uses the **arithmetic mean** across faces for which `evaluateFace(face).isUsable` is true: both smile geometry and pose must be usable.
 - Invalid or unusable faces are excluded from both the sum and the denominator (never treated as `0`).
 - Empty inputs or arrays with zero usable faces return `null`.

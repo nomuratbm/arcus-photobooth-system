@@ -1,5 +1,5 @@
 import { evaluateFace, validateTurnedFaceThreshold } from './turnedFace.js';
-import type { SmileLandmarks } from './types.js';
+import type { PoseLandmarks } from './types.js';
 
 /**
  * Combines the smile ratios of multiple faces using the arithmetic mean across
@@ -8,9 +8,12 @@ import type { SmileLandmarks } from './types.js';
  * Invalid faces and faces turned past `turnedFaceThreshold` are excluded from
  * both numerator and denominator rather than counted as `0`. Returns `null` for
  * empty inputs or when no usable faces exist.
+ *
+ * Requires a nose landmark for pose filtering. Use `computeSmileRatio` when
+ * only the four eye/mouth landmarks are available; it does not assess pose.
  */
 export function aggregateRatio(
-  faces: readonly SmileLandmarks[],
+  faces: readonly PoseLandmarks[],
   turnedFaceThreshold?: number
 ): number | null {
   const threshold = validateTurnedFaceThreshold(turnedFaceThreshold);

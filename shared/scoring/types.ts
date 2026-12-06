@@ -47,6 +47,13 @@ export type SmileLandmarks = Pick<
 > &
   Partial<Pick<Face, 'box' | 'confidence' | 'nose'>>;
 
+/** Eye and nose geometry required for pose checks; detector metadata is optional. */
+export type TurnedFaceLandmarks = Pick<Face, 'leftEye' | 'rightEye' | 'nose'> &
+  Partial<Pick<Face, 'box' | 'confidence'>>;
+
+/** Smile landmarks with the nose required for pose-aware evaluation and aggregation. */
+export type PoseLandmarks = SmileLandmarks & Pick<Face, 'nose'>;
+
 /** Standardized reason explaining why a face cannot be used for smile scoring. */
 export type FaceUnusableReason =
   | 'face_turned_too_far'
@@ -75,12 +82,21 @@ export interface TurnedFaceResult {
   threshold: number;
 }
 
-/** Combined per-face usability and smile-scoring evaluation preserving the original `Face`. */
-export interface FaceEvaluation {
-  face: Face;
+/** Combined usability and smile-scoring result preserving the supplied landmark shape. */
+export interface FaceEvaluation<TFace extends PoseLandmarks = PoseLandmarks> {
+  face: TFace;
   valid: boolean;
   isUsable: boolean;
   smileRatio: number | null;
   turnedFace: TurnedFaceResult;
   unusableReason?: FaceUnusableReason;
+}
+
+/** Final photobooth classification derived from the smile ratio. */
+export type Verdict = 'nice' | 'naughty';
+
+/** Shared configuration governing the smile verdict threshold. */
+export interface ScoringConfig {
+  /** Minimum dimensionless smile ratio (`mouthWidth / eyeDistance`) required for `'nice'`. */
+  smileThreshold: number;
 }

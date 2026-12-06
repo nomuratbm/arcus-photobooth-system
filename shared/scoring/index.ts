@@ -13,8 +13,12 @@ export type {
   FaceUnusableReason,
   Point,
   Point2D,
+  PoseLandmarks,
   SmileLandmarks,
+  TurnedFaceLandmarks,
   TurnedFaceResult,
+  ScoringConfig,
+  Verdict,
 } from './types.js';
 
 export { computeSmileRatio, distance2D } from './computeSmileRatio.js';
@@ -27,3 +31,12 @@ export {
   validateTurnedFaceThreshold,
 } from './turnedFace.js';
 export { aggregateRatio } from './aggregateRatio.js';
+
+export {
+  SCORING_CONFIG,
+  SMILE_THRESHOLD,
+  validateScoringConfig,
+  validateSmileThreshold,
+} from './config.js';
+
+export { verdictFor } from './verdictFor.js';
