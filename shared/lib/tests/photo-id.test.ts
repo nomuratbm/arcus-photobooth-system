@@ -3,7 +3,10 @@ import {
   UUID_V4_RE,
   buildFinalPhotoKey,
   buildRawPhotoKey,
+  buildRawShotKey,
   parseRawPhotoKey,
+  parseRawShotKey,
+  validateEventId,
   validatePhotoId,
 } from "../index.js";
 
@@ -106,6 +109,36 @@ describe("photo-id", () => {
       for (const rawKey of rejected) {
         expect(parseRawPhotoKey(rawKey)).toBeNull();
       }
+    });
+  });
+
+  describe("indexed shot keys and event segments", () => {
+    it("round-trips precisely three indices, including S3 URI encoding", () => {
+      for (const index of [1, 2, 3] as const) {
+        const key = buildRawShotKey(VALID_IDS[0], index);
+        expect(parseRawShotKey(encodeURIComponent(key))).toEqual({ photoId: VALID_IDS[0], index, key });
+      }
+    });
+
+    it("rejects noncanonical indices, legacy keys, other prefixes and malformed encoding", () => {
+      const id = VALID_IDS[0];
+      for (const key of [
+        `raw/${id}.jpg`, `raw/${id}/0.jpg`, `raw/${id}/4.jpg`, `raw/${id}/01.jpg`,
+        `raw/${id}/1.jpeg`, `raw/${id}/1.JPG`, `raw/${id}/1.jpg/extra`,
+        `raw/${id.toUpperCase()}/1.jpg`, `final/${id}/1.jpg`, `work/${id}/1.jpg`,
+        `raw/${id}/../1.jpg`, `raw%252F${id}/1.jpg`, `raw/${id}/%ZZ.jpg`,
+        `raw/${id}/+1.jpg`, `raw/${id}/1.jpg\n`,
+      ]) expect(parseRawShotKey(key)).toBeNull();
+      for (const index of [0, 4, 1.5, "1", NaN]) {
+        expect(() => buildRawShotKey(id, index as never)).toThrow(RangeError);
+      }
+      expect(() => buildRawShotKey("bad", 1)).toThrow(RangeError);
+    });
+
+    it("accepts safe asset segments only", () => {
+      for (const value of ["default", "Xmas_2026-1", "a".repeat(64)]) expect(validateEventId(value)).toBe(value);
+      for (const value of [null, "", "../default", "default/nice", "a".repeat(65), "default\n", "-start"])
+        expect(validateEventId(value)).toBeNull();
     });
   });
 

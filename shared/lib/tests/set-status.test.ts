@@ -98,7 +98,9 @@ function createInMemoryDdb(
             let matched = false;
 
             const existsMatch = /^attribute_exists\(([^)]+)\)$/.exec(clause);
-            if (existsMatch) {
+            if (clause === "(attribute_not_exists(#schema) OR #schema <> :v2)") {
+              matched = current?.schemaVersion !== ExpressionAttributeValues[":v2"];
+            } else if (existsMatch) {
               const attr = resolveName(existsMatch[1].trim());
               matched =
                 current !== undefined &&
@@ -478,6 +480,14 @@ describe("set-status", () => {
       verdict: "nice",
       updatedAt: NOW_MS,
     });
+  });
+
+  it.each(TARGET_TRANSITIONS)("blocks a legacy $name write on schema-2 records", async ({ transition }) => {
+    const initial = { photoId: PHOTO_ID, schemaVersion: 2, status: "processing", ttl: NOW_SEC + 600 };
+    const { client, store } = createInMemoryDdb({ [PHOTO_ID]: initial });
+    expect(await setStatus({ tableName: TABLE, photoId: PHOTO_ID, nowMs: NOW_MS, client, ...transition }))
+      .toEqual({ updated: false, reason: "conflict", currentStatus: "processing" });
+    expect(store.get(PHOTO_ID)).toEqual(initial);
   });
 
   it("extracts currentStatus from raw DynamoDB { S } AttributeValue format on conflict", async () => {

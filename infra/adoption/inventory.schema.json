@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arcus.local/infra/adoption/inventory.schema.json",
+  "title": "Photobooth adoption inventory",
+  "description": "Local, nonsecret evidence. A partial inventory must never authorize import or deployment. Never include credentials, signed download URLs, guest data, or arbitrary Lambda environment variables.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "environment", "status", "accountId", "region", "observedAt", "sourceCommit", "resources", "blockers"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "environment": { "enum": ["dev", "prod"] },
+    "status": { "enum": ["partial", "verified", "unavailable"] },
+    "accountId": { "type": ["string", "null"], "pattern": "^[0-9]{12}$" },
+    "region": { "type": ["string", "null"], "pattern": "^[a-z]{2}(-[a-z]+)+-[0-9]+$" },
+    "observedAt": { "type": ["string", "null"], "format": "date-time" },
+    "sourceCommit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+    "operatorArn": { "type": "string", "pattern": "^arn:[^:]+:(iam|sts)::[0-9]{12}:" },
+    "environmentConfirmation": { "type": "string", "minLength": 1 },
+    "kiosk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "identityArn", "identityStatus"],
+      "properties": {
+        "origin": { "type": ["string", "null"] },
+        "identityArn": { "type": ["string", "null"] },
+        "identityStatus": { "enum": ["unverified", "verified"] },
+        "notes": { "type": "string" }
+      }
+    },
+    "resources": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/resource" }
+    },
+    "observations": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "blockers": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "verified" } } },
+      "then": {
+        "required": ["operatorArn", "environmentConfirmation", "kiosk"],
+        "properties": {
+          "accountId": { "type": "string" },
+          "region": { "type": "string" },
+          "observedAt": { "type": "string" },
+          "resources": {
+            "minItems": 1,
+            "items": {
+              "properties": {
+                "configurationStatus": { "const": "verified" },
+                "ownership": { "properties": { "status": { "enum": ["unmanaged", "managed"] } } },
+                "import": { "properties": { "status": { "enum": ["supported", "already_owned"] } } }
+              }
+            }
+          },
+          "kiosk": {
+            "properties": {
+              "origin": { "type": "string", "minLength": 1 },
+              "identityArn": { "type": "string", "minLength": 1 },
+              "identityStatus": { "const": "verified" }
+            }
+          },
+          "blockers": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "unavailable" } } },
+      "then": { "properties": { "resources": { "maxItems": 0 }, "blockers": { "minItems": 1 } } }
+    }
+  ],
+  "$defs": {
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["logicalId", "type", "physicalId", "scope", "proposedOwner", "ownership", "configurationStatus", "configuration", "import", "replacementRisks"],
+      "properties": {
+        "logicalId": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]+$" },
+        "type": { "type": "string", "pattern": "^AWS::[A-Za-z0-9]+::[A-Za-z0-9]+$" },
+        "physicalId": { "type": "string", "minLength": 1 },
+        "scope": { "enum": ["regional", "global"] },
+        "proposedOwner": { "enum": ["storage", "realtime", "presign", "processing", "delivery", "kiosk-access", "bootstrap", "main"] },
+        "ownership": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "stackId"],
+          "properties": {
+            "status": { "enum": ["unverified", "unmanaged", "managed"] },
+            "stackId": { "type": ["string", "null"] },
+            "evidence": { "type": "string" }
+          }
+        },
+        "configurationStatus": { "enum": ["partial", "verified"] },
+        "configuration": { "type": "object" },
+        "import": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "identifiers"],
+          "properties": {
+            "status": { "enum": ["unverified", "supported", "unsupported", "already_owned"] },
+            "identifiers": { "type": "object", "additionalProperties": { "type": "string" } },
+            "evidence": { "type": "string" }
+          }
+        },
+        "replacementRisks": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

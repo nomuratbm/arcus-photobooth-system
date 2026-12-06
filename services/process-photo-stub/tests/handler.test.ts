@@ -1,964 +1,319 @@
+import { createRequire } from "node:module";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { GoneException } from "@aws-sdk/client-apigatewaymanagementapi";
-import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
-import { CopyObjectCommand } from "@aws-sdk/client-s3";
+import { CreateTableCommand, DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { DynamoDBDocumentClient, PutCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import type { S3Event } from "aws-lambda";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import sharp from "sharp";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
+const { serverOnlyModule } = await vi.hoisted(async () => {
+  const { createRequire } = await import("node:module");
+  // Resolve from the kiosk importer; this service has no hoisted kiosk dependencies.
+  const fromKiosk = createRequire(new URL("../../../apps/kiosk/package.json", import.meta.url));
+  return { serverOnlyModule: fromKiosk.resolve("server-only") };
+});
+vi.mock(serverOnlyModule, () => ({}));
 
 import { extractVerdictFromMetadata } from "../../../apps/kiosk/app/print/_lib/photos.js";
-import type {
-  DdbSendClient,
-  FaceAnalysis,
-  PhotoSessionItem,
-  S3SendClient,
-  Verdict,
-  WsSendClient,
-} from "../../../shared/lib/index.js";
 import {
-  DEFAULT_STUB_DELAY_MS,
-  FINAL_CACHE_CONTROL,
-  handler,
-  parseStubDelayMs,
-} from "../src/index.js";
+  canonicalAnalysisHash, createSessionStore, LeaseLostError, TerminalInputError,
+  type FaceAnalysis, type SessionStore, type ThreeShotSessionItem, type Verdict,
+} from "../../../shared/lib/index.js";
+import { clearComposeAssetCache } from "../../process-photo/src/compose/assets.js";
+import { DEFAULT_STUB_DELAY_MS, FINAL_CACHE_CONTROL, handler, parseStubDelayMs, type StubHandlerDeps } from "../src/index.js";
 
-const TABLE_NAME = "arcus-photobooth-sessions-dev";
+const TABLE_NAME = "stub-sessions-test";
 const WS_ENDPOINT = "wss://abc123.execute-api.ap-southeast-1.amazonaws.com/dev";
-const BUCKET = "arcus-photobooth-dev";
+const BUCKET = "photo-test";
 const PHOTO_ID = "a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d";
 const NOW_MS = 1_700_000_000_500;
-const FUTURE_TTL = Math.floor(NOW_MS / 1000) + 3600;
-const EXPIRED_TTL = Math.floor(NOW_MS / 1000) - 60;
-
 const SAMPLE_ANALYSIS: FaceAnalysis = {
-  width: 896,
-  height: 1200,
-  smileRatio: 1.06,
-  faces: [
-    {
-      box: { x: 360, y: 262, width: 196, height: 250 },
-      confidence: 0.99,
-      leftEye: { x: 411, y: 374 },
-      rightEye: { x: 493, y: 365 },
-      nose: { x: 459, y: 416 },
-      mouthLeft: { x: 420, y: 456 },
-      mouthRight: { x: 507, y: 446 },
-    },
-  ],
+  width: 400, height: 200, smileRatio: 1.06,
+  faces: [{ box: { x: 20, y: 20, width: 100, height: 140 }, confidence: 1,
+    leftEye: { x: 40, y: 65 }, rightEye: { x: 100, y: 65 }, nose: { x: 70, y: 90 },
+    mouthLeft: { x: 35, y: 120 }, mouthRight: { x: 105, y: 120 } }],
 };
+let server: Server;
+let rawClient: DynamoDBClient;
+let ddb: DynamoDBDocumentClient;
+let store: SessionStore;
+let now: number;
+let images: Buffer[];
+let frame: Buffer;
 
-function createS3Event(key: string, bucket = BUCKET): S3Event {
+function initial(verdict: Verdict = "nice"): ThreeShotSessionItem {
+  const shot = (ratio: number) => {
+    const analysis = { ...SAMPLE_ANALYSIS, smileRatio: ratio };
+    return { analysis, analysisHash: canonicalAnalysisHash(analysis) };
+  };
   return {
-    Records: [
-      {
-        eventVersion: "2.1",
-        eventSource: "aws:s3",
-        awsRegion: "ap-southeast-1",
-        eventTime: new Date(NOW_MS).toISOString(),
-        eventName: "ObjectCreated:Put",
-        userIdentity: { principalId: "AWS" },
-        requestParameters: { sourceIPAddress: "127.0.0.1" },
-        responseElements: { "x-amz-request-id": "req", "x-amz-id-2": "req2" },
-        s3: {
-          s3SchemaVersion: "1.0",
-          configurationId: "stub-trigger",
-          bucket: {
-            name: bucket,
-            ownerIdentity: { principalId: "owner" },
-            arn: `arn:aws:s3:::${bucket}`,
-          },
-          object: {
-            key,
-            size: 102400,
-            eTag: "etag123",
-            sequencer: "001",
-          },
-        },
-      },
-    ],
+    schemaVersion: 2, photoId: PHOTO_ID, eventId: "default", connectionId: "conn-123",
+    status: "connected", ttl: Math.floor(NOW_MS / 1000) + 3600,
+    shots: { "1": shot(0.2), "2": shot(0.8), "3": shot(1.4) },
+    smileRatio: (0.2 + 0.8 + 1.4) / 3, verdict,
   };
 }
-
-type StoredSession = Record<string, unknown>;
-
-interface MockDdbOptions {
-  onBeforeUpdate?: (
-    targetStatus: unknown,
-    store: Map<string, StoredSession>,
-  ) => void;
-  failOnTargetStatus?: string;
-  failOnGetCall?: number;
+async function put(item: object = initial()) {
+  await ddb.send(new PutCommand({ TableName: TABLE_NAME, Item: item }));
+}
+function createS3Event(key: string, bucket = BUCKET): S3Event {
+  return { Records: [{ eventSource: "aws:s3", eventName: "ObjectCreated:Put",
+    s3: { bucket: { name: bucket }, object: { key } } }] } as S3Event;
+}
+function event(...indices: number[]): S3Event {
+  return { Records: indices.flatMap((index) => createS3Event(`raw/${PHOTO_ID}/${index}.jpg`).Records) };
 }
 
-function createInMemoryDdb(
-  initial: Record<string, StoredSession> = {},
-  trace?: string[],
-  options: MockDdbOptions = {},
-): {
-  client: DdbSendClient;
-  store: Map<string, StoredSession>;
-  commands: Array<{ name: string; input: Record<string, any> }>;
-} {
-  const store = new Map<string, StoredSession>(
-    Object.entries(initial).map(([k, v]) => [k, structuredClone(v)]),
-  );
-  const commands: Array<{ name: string; input: Record<string, any> }> = [];
-  let getCallCount = 0;
+// Evaluate real conditional expressions in memory, with dummy credentials and a loopback endpoint.
+beforeAll(async () => {
+  server = createRequire(import.meta.url)("dynalite")({ createTableMs: 0 });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  rawClient = new DynamoDBClient({
+    endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    region: "us-east-1", credentials: { accessKeyId: "test", secretAccessKey: "test" }, maxAttempts: 1,
+  });
+  ddb = DynamoDBDocumentClient.from(rawClient, { marshallOptions: { removeUndefinedValues: true } });
+  await rawClient.send(new CreateTableCommand({ TableName: TABLE_NAME,
+    KeySchema: [{ AttributeName: "photoId", KeyType: "HASH" }],
+    AttributeDefinitions: [{ AttributeName: "photoId", AttributeType: "S" }], BillingMode: "PAY_PER_REQUEST" }));
+  store = createSessionStore(TABLE_NAME, ddb);
+  images = await Promise.all(["#f00000", "#00f000", "#0000f0"].map((background) =>
+    sharp({ create: { width: 400, height: 200, channels: 3, background } }).jpeg().toBuffer()));
+  frame = await sharp({ create: { width: 1200, height: 1600, channels: 4, background: "#00000000" } }).png().toBuffer();
+});
+afterAll(async () => {
+  rawClient?.destroy();
+  if (server) await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+});
+beforeEach(async () => {
+  now = NOW_MS;
+  vi.stubEnv("BUCKET_NAME", BUCKET); vi.stubEnv("TABLE_NAME", TABLE_NAME);
+  vi.stubEnv("WS_ENDPOINT", WS_ENDPOINT); vi.stubEnv("ENVIRONMENT", "dev"); vi.stubEnv("STUB_DELAY_MS", "");
+  clearComposeAssetCache();
+  await put();
+});
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); clearComposeAssetCache(); });
 
-  const client: DdbSendClient = {
-    async send(command: any): Promise<any> {
-      const name = command?.constructor?.name ?? "UnknownCommand";
-      const input = (command?.input ?? {}) as Record<string, any>;
-      commands.push({ name, input });
-
-      if (name === "GetCommand") {
-        getCallCount += 1;
-        if (options.failOnGetCall === getCallCount) {
-          throw new Error("DDB GetItem throttled");
-        }
-        const photoId = input.Key?.photoId as string;
-        const item = store.get(photoId);
-        return item ? { Item: structuredClone(item) } : {};
-      }
-
-      if (name === "UpdateCommand") {
-        const photoId = input.Key?.photoId as string;
-        const names = (input.ExpressionAttributeNames ?? {}) as Record<
-          string,
-          string
-        >;
-        const values = (input.ExpressionAttributeValues ?? {}) as Record<
-          string,
-          unknown
-        >;
-        const targetStatus = values[":status"];
-
-        if (options.failOnTargetStatus === targetStatus) {
-          throw new Error(`DDB write failed for ${String(targetStatus)}`);
-        }
-
-        options.onBeforeUpdate?.(targetStatus, store);
-
-        const current = store.get(photoId);
-        const nowSec = values[":nowSec"] as number;
-        const allowedPrevious = Object.entries(values)
-          .filter(([k]) => k.startsWith(":prev"))
-          .map(([, v]) => v);
-
-        const passesCondition =
-          current !== undefined &&
-          typeof current.ttl === "number" &&
-          current.ttl >= nowSec &&
-          allowedPrevious.includes(current.status);
-
-        if (!passesCondition) {
-          const err = new ConditionalCheckFailedException({
-            message: "The conditional request failed",
-            $metadata: { httpStatusCode: 400 },
-          });
-          if (current !== undefined) {
-            (err as unknown as { Item?: StoredSession }).Item =
-              structuredClone(current);
-          }
-          throw err;
-        }
-
-        const next: StoredSession = structuredClone(current);
-        const updateExpr = String(input.UpdateExpression ?? "");
-        const [setSection, removeSection] = updateExpr.split(" REMOVE ");
-
-        if (setSection?.startsWith("SET ")) {
-          const assignments = setSection
-            .slice(4)
-            .split(",")
-            .map((part) => part.trim())
-            .filter(Boolean);
-          for (const assignment of assignments) {
-            const [lhs, rhs] = assignment.split("=").map((part) => part.trim());
-            const attrName = lhs.startsWith("#") ? names[lhs] : lhs;
-            next[attrName] = values[rhs];
-          }
-        }
-
-        if (removeSection) {
-          const removals = removeSection
-            .split(",")
-            .map((part) => part.trim())
-            .filter(Boolean);
-          for (const token of removals) {
-            const attrName = token.startsWith("#") ? names[token] : token;
-            delete next[attrName];
-          }
-        }
-
-        store.set(photoId, next);
-        trace?.push(`ddb:${String(targetStatus)}`);
+function harness() {
+  const trace: string[] = [];
+  const finals = new Map<string, Record<string, any>>();
+  const s3 = vi.fn(async (command: any) => {
+    const { Key, Body, Metadata, ContentType, CacheControl } = command.input;
+    switch (command.constructor.name) {
+      case "GetObjectCommand":
+        trace.push(`get:${Key}`);
+        return { Body: Key.startsWith("raw/") ? images[Number(Key.slice(-5, -4)) - 1] : frame };
+      case "PutObjectCommand":
+        expect(command.input.IfNoneMatch).toBe("*");
+        trace.push("s3:put");
+        if (finals.has(Key)) throw Object.assign(new Error("Already exists"), { $metadata: { httpStatusCode: 412 } });
+        finals.set(Key, { Body, Metadata, ContentType, CacheControl, ContentLength: Body.length });
         return {};
-      }
-
-      throw new Error(`Unexpected DynamoDB command: ${name}`);
-    },
-  };
-
-  return { client, store, commands };
-}
-
-function createMockS3(
-  trace?: string[],
-  errorToThrow?: Error,
-): {
-  client: S3SendClient;
-  commands: CopyObjectCommand[];
-} {
-  const commands: CopyObjectCommand[] = [];
-  const client: S3SendClient = {
-    async send(command: unknown): Promise<Record<string, never>> {
-      if (!(command instanceof CopyObjectCommand)) {
-        throw new Error("Expected CopyObjectCommand");
-      }
-      commands.push(command);
-      trace?.push("s3:copy");
-      if (errorToThrow) {
-        throw errorToThrow;
-      }
-      return {};
-    },
-  };
-  return { client, commands };
-}
-
-function createMockWs(
-  trace?: string[],
-  errorToThrow?: Error,
-): {
-  client: WsSendClient;
-  messages: Array<{ connectionId: string; payload: Record<string, unknown> }>;
-} {
-  const messages: Array<{
-    connectionId: string;
-    payload: Record<string, unknown>;
-  }> = [];
-  const client: WsSendClient = {
-    async send(command: any): Promise<Record<string, never>> {
-      if (command?.constructor?.name !== "PostToConnectionCommand") {
-        throw new Error("Expected PostToConnectionCommand");
-      }
-      const connectionId = String(command.input.ConnectionId);
-      const rawData = command.input.Data;
-      const text = Buffer.isBuffer(rawData)
-        ? rawData.toString("utf8")
-        : new TextDecoder().decode(rawData);
-      messages.push({
-        connectionId,
-        payload: JSON.parse(text) as Record<string, unknown>,
-      });
-      trace?.push("ws:post");
-      if (errorToThrow) {
-        throw errorToThrow;
-      }
-      return {};
-    },
-  };
-  return { client, messages };
-}
-
-describe("process-photo-stub handler", () => {
-  const originalEnv = { ...process.env };
-
-  beforeEach(() => {
-    process.env.BUCKET_NAME = BUCKET;
-    process.env.TABLE_NAME = TABLE_NAME;
-    process.env.WS_ENDPOINT = WS_ENDPOINT;
-    delete process.env.STUB_DELAY_MS;
-  });
-
-  afterEach(() => {
-    process.env = { ...originalEnv };
-    vi.restoreAllMocks();
-  });
-
-  it.each<Verdict>(["nice", "naughty"])(
-    'processes a "%s" photo in order: processing -> delay -> S3 copy -> done -> WS notify',
-    async (verdict) => {
-      const trace: string[] = [];
-      const session: PhotoSessionItem = {
-        photoId: PHOTO_ID,
-        connectionId: "conn-123",
-        status: "connected",
-        analysis: SAMPLE_ANALYSIS,
-        verdict,
-        ttl: FUTURE_TTL,
-      };
-      const ddb = createInMemoryDdb({ [PHOTO_ID]: { ...session } }, trace);
-      const s3 = createMockS3(trace);
-      const ws = createMockWs(trace);
-      const sleepFn = vi.fn(async (ms: number) => {
-        trace.push(`sleep:${ms}`);
-      });
-
-      await handler(createS3Event(`raw/${PHOTO_ID}.jpg`), undefined, {
-        ddbClient: ddb.client,
-        s3Client: s3.client,
-        wsClient: ws.client,
-        sleepFn,
-        nowMs: NOW_MS,
-      });
-
-      expect(trace).toEqual([
-        "ddb:processing",
-        `sleep:${DEFAULT_STUB_DELAY_MS}`,
-        "s3:copy",
-        "ddb:done",
-        "ws:post",
-      ]);
-
-      expect(sleepFn).toHaveBeenCalledTimes(1);
-      expect(sleepFn).toHaveBeenCalledWith(DEFAULT_STUB_DELAY_MS);
-
-      expect(s3.commands).toHaveLength(1);
-      const copyInput = s3.commands[0].input;
-      expect(copyInput).toEqual({
-        Bucket: BUCKET,
-        CopySource: `${BUCKET}/raw/${PHOTO_ID}.jpg`,
-        Key: `final/${PHOTO_ID}.jpg`,
-        MetadataDirective: "REPLACE",
-        ContentType: "image/jpeg",
-        CacheControl: FINAL_CACHE_CONTROL,
-        Metadata: { verdict },
-      });
-
-      expect(extractVerdictFromMetadata(copyInput.Metadata)).toBe(verdict);
-
-      expect(ddb.store.get(PHOTO_ID)).toMatchObject({
-        photoId: PHOTO_ID,
-        status: "done",
-        verdict,
-        updatedAt: NOW_MS,
-      });
-
-      expect(ws.messages).toEqual([
-        {
-          connectionId: "conn-123",
-          payload: {
-            status: "done",
-            key: `final/${PHOTO_ID}.jpg`,
-            verdict,
-          },
-        },
-      ]);
-    },
-  );
-
-  it("handles URL-encoded S3 event keys without double-encoding CopySource", async () => {
-    const ddb = createInMemoryDdb({
-      [PHOTO_ID]: {
-        photoId: PHOTO_ID,
-        connectionId: "conn-enc",
-        status: "connected",
-        analysis: SAMPLE_ANALYSIS,
-        verdict: "nice",
-        ttl: FUTURE_TTL,
-      },
-    });
-    const s3 = createMockS3();
-    const ws = createMockWs();
-    const sleepFn = vi.fn(async () => {});
-
-    await handler(createS3Event(`raw%2F${PHOTO_ID}.jpg`), undefined, {
-      ddbClient: ddb.client,
-      s3Client: s3.client,
-      wsClient: ws.client,
-      sleepFn,
-      nowMs: NOW_MS,
-    });
-
-    expect(s3.commands).toHaveLength(1);
-    expect(s3.commands[0].input.CopySource).toBe(
-      `${BUCKET}/raw/${PHOTO_ID}.jpg`,
-    );
-    expect(s3.commands[0].input.Key).toBe(`final/${PHOTO_ID}.jpg`);
-  });
-
-  it("ignores non-raw and invalid keys without touching DynamoDB, S3, WS, or sleep", async () => {
-    const ignoredKeys = [
-      `final/${PHOTO_ID}.jpg`,
-      `work/${PHOTO_ID}.jpg`,
-      "assets/hats/santa.png",
-      "assets/frames/default/nice.png",
-      "raw/not-a-uuid.jpg",
-      `raw/${PHOTO_ID.toUpperCase()}.jpg`,
-      `raw/${PHOTO_ID}.png`,
-      `raw/${PHOTO_ID}/1.jpg`,
-      "raw/%ZZ.jpg",
-    ];
-
-    const ddb = createInMemoryDdb();
-    const s3 = createMockS3();
-    const ws = createMockWs();
-    const sleepFn = vi.fn(async () => {});
-
-    for (const key of ignoredKeys) {
-      await handler(createS3Event(key), undefined, {
-        ddbClient: ddb.client,
-        s3Client: s3.client,
-        wsClient: ws.client,
-        sleepFn,
-        nowMs: NOW_MS,
-      });
+      case "HeadObjectCommand": trace.push("s3:head"); return finals.get(Key)!;
+      default: throw new Error(`Unexpected S3 command ${command.constructor.name}`);
     }
+  });
+  const ws = vi.fn(async (command: any) => {
+    expect(command.constructor.name).toBe("PostToConnectionCommand");
+    const message = JSON.parse(Buffer.from(command.input.Data).toString());
+    expect((await store.get(PHOTO_ID))?.status).toBe(message.status);
+    trace.push("ws:post");
+    return {};
+  });
+  const render = vi.fn<NonNullable<StubHandlerDeps["render"]>>(async () => { trace.push("render"); return images[0]; });
+  const sleep = vi.fn(async (ms: number) => { trace.push(`sleep:${ms}`); });
+  const deps: StubHandlerDeps = { ddbClient: ddb, s3Client: { send: s3 }, wsClient: { send: ws },
+    sleepFn: sleep, nowMs: () => now, render };
+  return { deps, s3, ws, render, sleep, trace, finals,
+    run: (input = event(1, 2, 3)) => handler(input, undefined, deps),
+    messages: () => ws.mock.calls.map(([command]) => ({ connectionId: command.input.ConnectionId,
+      payload: JSON.parse(Buffer.from(command.input.Data).toString()) })) };
+}
 
-    expect(ddb.commands).toHaveLength(0);
-    expect(s3.commands).toHaveLength(0);
-    expect(ws.messages).toHaveLength(0);
-    expect(sleepFn).not.toHaveBeenCalled();
+describe("three-capture development processor", () => {
+  it.each<Verdict>(["nice", "naughty"])("renders all three captures with the stored %s verdict and print metadata", async (verdict) => {
+    await put(initial(verdict));
+    const h = harness(); delete h.deps.render;
+    await h.run();
+    const result = h.finals.get(`final/${PHOTO_ID}.jpg`)!;
+    expect(result).toMatchObject({ ContentType: "image/jpeg", CacheControl: FINAL_CACHE_CONTROL,
+      Metadata: { verdict, photoid: PHOTO_ID, schemaversion: "2" } });
+    expect(FINAL_CACHE_CONTROL).toBe("public, max-age=300");
+    expect(extractVerdictFromMetadata(result.Metadata)).toBe(verdict);
+    expect(await sharp(result.Body).metadata()).toMatchObject({ format: "jpeg", width: 1200, height: 1600 });
+    const { data, info } = await sharp(result.Body).raw().toBuffer({ resolveWithObject: true });
+    [283, 716, 1149].forEach((y, index) => {
+      const offset = (y * info.width + 600) * info.channels;
+      expect(data[offset + index]).toBeGreaterThan(220);
+      expect(data[offset + (index + 1) % 3]).toBeLessThan(10);
+    });
+    expect(h.trace).toEqual([1, 2, 3].map((i) => `get:raw/${PHOTO_ID}/${i}.jpg`).concat([
+      `sleep:${DEFAULT_STUB_DELAY_MS}`, `get:assets/frames/default/${verdict}.png`, "s3:put", "ws:post" ]));
+    expect(await store.get(PHOTO_ID)).toMatchObject({ status: "done", verdict, finalKey: `final/${PHOTO_ID}.jpg` });
+    expect(h.messages()).toEqual([{ connectionId: "conn-123", payload: {
+      schemaVersion: 2, status: "done", key: `final/${PHOTO_ID}.jpg`, verdict } }]);
   });
 
-  it.each<"done" | "error">(["done", "error"])(
-    'skips duplicate S3 event when session is already in terminal "%s" state',
-    async (terminalStatus) => {
-      const initial: StoredSession = {
-        photoId: PHOTO_ID,
-        connectionId: "conn-dup",
-        status: terminalStatus,
-        analysis: SAMPLE_ANALYSIS,
-        verdict: "nice",
-        ttl: FUTURE_TTL,
-        ...(terminalStatus === "error"
-          ? { errorCode: "INTERNAL", error: "Previous failure" }
-          : {}),
-      };
-      const ddb = createInMemoryDdb({ [PHOTO_ID]: initial });
-      const s3 = createMockS3();
-      const ws = createMockWs();
-      const sleepFn = vi.fn(async () => {});
-
-      await handler(createS3Event(`raw/${PHOTO_ID}.jpg`), undefined, {
-        ddbClient: ddb.client,
-        s3Client: s3.client,
-        wsClient: ws.client,
-        sleepFn,
-        nowMs: NOW_MS,
-      });
-
-      expect(ddb.store.get(PHOTO_ID)?.status).toBe(terminalStatus);
-      expect(s3.commands).toHaveLength(0);
-      expect(ws.messages).toHaveLength(0);
-      expect(sleepFn).not.toHaveBeenCalled();
-    },
-  );
-
-  it("skips cleanly when session item is missing or expired", async () => {
-    const expiredId = "b2c3d4e5-f6a7-4b2c-9d3e-4f5a6b7c8d9e";
-    const ddb = createInMemoryDdb({
-      [expiredId]: {
-        photoId: expiredId,
-        connectionId: "conn-exp",
-        status: "connected",
-        analysis: SAMPLE_ANALYSIS,
-        verdict: "nice",
-        ttl: EXPIRED_TTL,
-      },
-    });
-    const s3 = createMockS3();
-    const ws = createMockWs();
-    const sleepFn = vi.fn(async () => {});
-
-    await handler(createS3Event(`raw/${PHOTO_ID}.jpg`), undefined, {
-      ddbClient: ddb.client,
-      s3Client: s3.client,
-      wsClient: ws.client,
-      sleepFn,
-      nowMs: NOW_MS,
-    });
-    await handler(createS3Event(`raw/${expiredId}.jpg`), undefined, {
-      ddbClient: ddb.client,
-      s3Client: s3.client,
-      wsClient: ws.client,
-      sleepFn,
-      nowMs: NOW_MS,
-    });
-
-    expect(s3.commands).toHaveLength(0);
-    expect(ws.messages).toHaveLength(0);
-    expect(sleepFn).not.toHaveBeenCalled();
+  it("keeps duplicate/out-of-order collection connected, then renders in index order exactly once", async () => {
+    const h = harness(); h.deps.nowMs = NOW_MS;
+    await h.run(event(3, 1, 1));
+    expect(await store.get(PHOTO_ID)).toMatchObject({ status: "connected", receivedShots: new Set(["3", "1"]) });
+    expect(h.s3).not.toHaveBeenCalled(); expect(h.sleep).not.toHaveBeenCalled();
+    await h.run(createS3Event(`raw%2F${PHOTO_ID}%2F2.jpg`));
+    const rendered = h.render.mock.calls[0][0];
+    expect(rendered.shots.map((shot) => shot.index)).toEqual([1, 2, 3]);
+    expect(rendered.shots.map((shot) => shot.image)).toEqual(images);
+    expect(rendered.verdict).toBe("nice");
+    await h.run(event(3));
+    expect(h.render).toHaveBeenCalledTimes(1); expect(h.finals.size).toBe(1);
+    expect(h.messages()).toHaveLength(2); // Terminal duplicates replay the durable result.
   });
 
-  it("does not send duplicate WS push if a concurrent invocation already marked done", async () => {
-    const ddb = createInMemoryDdb(
-      {
-        [PHOTO_ID]: {
-          photoId: PHOTO_ID,
-          connectionId: "conn-race",
-          status: "connected",
-          analysis: SAMPLE_ANALYSIS,
-          verdict: "nice",
-          ttl: FUTURE_TTL,
-        },
-      },
-      undefined,
-      {
-        onBeforeUpdate(targetStatus, store) {
-          if (targetStatus === "done") {
-            const current = store.get(PHOTO_ID);
-            if (current) {
-              current.status = "done";
-            }
-          }
-        },
-      },
-    );
-    const s3 = createMockS3();
-    const ws = createMockWs();
-    const sleepFn = vi.fn(async () => {});
-
-    await handler(createS3Event(`raw/${PHOTO_ID}.jpg`), undefined, {
-      ddbClient: ddb.client,
-      s3Client: s3.client,
-      wsClient: ws.client,
-      sleepFn,
-      nowMs: NOW_MS,
-    });
-
-    expect(s3.commands).toHaveLength(1);
-    expect(ws.messages).toHaveLength(0);
+  it("ignores malformed keys, other buckets, non-create events, and empty envelopes without I/O", async () => {
+    const h = harness(); const ddbSend = vi.fn(); h.deps.ddbClient = { send: ddbSend };
+    for (const key of [`final/${PHOTO_ID}.jpg`, `work/${PHOTO_ID}/1.png`, "assets/hats/santa.png",
+      `raw/${PHOTO_ID}.jpg`, `raw/${PHOTO_ID.toUpperCase()}/1.jpg`, `raw/${PHOTO_ID}/1.png`,
+      `raw/${PHOTO_ID}/0.jpg`, `raw/${PHOTO_ID}/4.jpg`, "raw/not-a-uuid/1.jpg", "raw/%ZZ/1.jpg"]) {
+      await h.run(createS3Event(key));
+    }
+    await h.run(createS3Event(`raw/${PHOTO_ID}/1.jpg`, "another-bucket"));
+    const removed = event(1); removed.Records[0].eventName = "ObjectRemoved:Delete"; await h.run(removed);
+    const other = event(1); other.Records[0].eventSource = "not:s3"; await h.run(other);
+    await h.run({ Records: [] }); await h.run(null as unknown as S3Event);
+    expect(ddbSend).not.toHaveBeenCalled(); expect(h.s3).not.toHaveBeenCalled();
+    expect(h.ws).not.toHaveBeenCalled(); expect(h.sleep).not.toHaveBeenCalled();
   });
 
-  it("ignores S3 events from a different bucket without touching DynamoDB, S3, WS, or sleep", async () => {
-    const ddb = createInMemoryDdb({
-      [PHOTO_ID]: {
-        photoId: PHOTO_ID,
-        connectionId: "conn-other-bucket",
-        status: "connected",
-        analysis: SAMPLE_ANALYSIS,
-        verdict: "nice",
-        ttl: FUTURE_TTL,
-      },
-    });
-    const s3 = createMockS3();
-    const ws = createMockWs();
-    const sleepFn = vi.fn(async () => {});
-
-    await handler(
-      createS3Event(`raw/${PHOTO_ID}.jpg`, "other-photobooth-bucket"),
-      undefined,
-      {
-        ddbClient: ddb.client,
-        s3Client: s3.client,
-        wsClient: ws.client,
-        sleepFn,
-        nowMs: NOW_MS,
-      },
-    );
-
-    expect(ddb.commands).toHaveLength(0);
-    expect(s3.commands).toHaveLength(0);
-    expect(ws.messages).toHaveLength(0);
-    expect(sleepFn).not.toHaveBeenCalled();
-    expect(ddb.store.get(PHOTO_ID)?.status).toBe("connected");
+  it.each(["missing", "expired", "legacy"])("does not revive a %s session", async (kind) => {
+    const item: any = initial();
+    if (kind === "expired") item.ttl = Math.floor(now / 1000);
+    if (kind === "legacy") delete item.schemaVersion;
+    await put(item);
+    const h = harness();
+    await h.run(kind === "missing" ? createS3Event("raw/ffffffff-ffff-4fff-8fff-ffffffffffff/1.jpg") : event(1, 2, 3));
+    expect(h.s3).not.toHaveBeenCalled(); expect(h.ws).not.toHaveBeenCalled();
   });
 
-  it.each<{ label: string; overrides: Partial<StoredSession> }>([
-    { label: "missing analysis", overrides: { analysis: undefined } },
-    { label: "null analysis", overrides: { analysis: null } },
-    { label: "array analysis", overrides: { analysis: [] } },
-    { label: "empty object analysis", overrides: { analysis: {} } },
-    {
-      label: "empty faces array",
-      overrides: { analysis: { ...SAMPLE_ANALYSIS, faces: [] } },
-    },
-    {
-      label: "non-positive width",
-      overrides: { analysis: { ...SAMPLE_ANALYSIS, width: 0 } },
-    },
-    {
-      label: "non-integer height",
-      overrides: { analysis: { ...SAMPLE_ANALYSIS, height: 1200.5 } },
-    },
-    {
-      label: "non-finite smileRatio",
-      overrides: { analysis: { ...SAMPLE_ANALYSIS, smileRatio: Number.NaN } },
-    },
-    { label: "missing verdict", overrides: { verdict: undefined } },
-    { label: "invalid verdict", overrides: { verdict: "maybe" } },
-  ])(
-    "transitions to INVALID_ANALYSIS error without copying or throwing on $label",
-    async ({ overrides }) => {
-      const ddb = createInMemoryDdb({
-        [PHOTO_ID]: {
-          photoId: PHOTO_ID,
-          connectionId: "conn-invalid",
-          status: "connected",
-          analysis: SAMPLE_ANALYSIS,
-          verdict: "nice",
-          ttl: FUTURE_TTL,
-          ...overrides,
-        },
-      });
-      const s3 = createMockS3();
-      const ws = createMockWs();
-      const sleepFn = vi.fn(async () => {});
-
-      await expect(
-        handler(createS3Event(`raw/${PHOTO_ID}.jpg`), undefined, {
-          ddbClient: ddb.client,
-          s3Client: s3.client,
-          wsClient: ws.client,
-          sleepFn,
-          nowMs: NOW_MS,
-        }),
-      ).resolves.toBeUndefined();
-
-      expect(ddb.store.get(PHOTO_ID)).toMatchObject({
-        status: "error",
-        errorCode: "INVALID_ANALYSIS",
-        error: "Missing stored analysis or verdict for photo",
-      });
-      expect(ws.messages).toEqual([
-        {
-          connectionId: "conn-invalid",
-          payload: {
-            status: "error",
-            code: "INVALID_ANALYSIS",
-            message: "Missing stored analysis or verdict for photo",
-          },
-        },
-      ]);
-      expect(s3.commands).toHaveLength(0);
-      expect(sleepFn).not.toHaveBeenCalled();
-    },
-  );
-
-  it("does not overwrite INVALID_ANALYSIS when WS notification fails", async () => {
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const ddb = createInMemoryDdb({
-      [PHOTO_ID]: {
-        photoId: PHOTO_ID,
-        connectionId: "conn-invalid-ws",
-        status: "connected",
-        analysis: {},
-        verdict: "nice",
-        ttl: FUTURE_TTL,
-      },
+  it.each(["missing analysis", "null analysis", "array analysis", "empty analysis", "empty faces", "width", "height", "ratio", "missing verdict", "invalid verdict"])(
+    "stores a safe typed error for %s without a final write", async (kind) => {
+      const item: any = initial(); const shot = item.shots["2"];
+      if (kind === "missing analysis") delete shot.analysis;
+      if (kind === "null analysis") shot.analysis = null;
+      if (kind === "array analysis") shot.analysis = [];
+      if (kind === "empty analysis") shot.analysis = {};
+      if (kind === "empty faces") shot.analysis.faces = [];
+      if (kind === "width") shot.analysis.width = 0;
+      if (kind === "height") shot.analysis.height = 200.5;
+      if (kind === "ratio") shot.analysis.smileRatio = 6;
+      if (kind === "missing verdict") delete item.verdict;
+      if (kind === "invalid verdict") item.verdict = "maybe";
+      await put(item); const h = harness(); await h.run();
+      const code = kind === "empty faces" ? "NO_FACE" : "INVALID_ANALYSIS";
+      expect(await store.get(PHOTO_ID)).toMatchObject({ status: "error", errorCode: code });
+      expect(h.messages()[0].payload).toMatchObject({ schemaVersion: 2, status: "error", code });
+      expect(h.finals.size).toBe(0); expect(h.render).not.toHaveBeenCalled();
     });
-    const s3 = createMockS3();
-    const ws = createMockWs(undefined, new Error("WS 500 during invalid notify"));
-    const sleepFn = vi.fn(async () => {});
 
-    await expect(
-      handler(createS3Event(`raw/${PHOTO_ID}.jpg`), undefined, {
-        ddbClient: ddb.client,
-        s3Client: s3.client,
-        wsClient: ws.client,
-        sleepFn,
-        nowMs: NOW_MS,
-      }),
-    ).resolves.toBeUndefined();
-
-    expect(ddb.store.get(PHOTO_ID)).toMatchObject({
-      status: "error",
-      errorCode: "INVALID_ANALYSIS",
-      error: "Missing stored analysis or verdict for photo",
-    });
-    expect(s3.commands).toHaveLength(0);
-    expect(warnSpy).toHaveBeenCalledTimes(1);
+  it("classifies bad JPEGs and missing assets as terminal, with no leaked SDK details", async () => {
+    const h = harness(); h.s3.mockResolvedValueOnce({ Body: Buffer.from("bad JPEG") });
+    await h.run(); expect(await store.get(PHOTO_ID)).toMatchObject({ status: "error", errorCode: "INVALID_ANALYSIS" });
+    await put(); const missing = harness();
+    missing.render.mockRejectedValueOnce(new TerminalInputError("ASSET_MISSING", "The required event frame is missing"));
+    await missing.run(); expect(await store.get(PHOTO_ID)).toMatchObject({ status: "error", errorCode: "ASSET_MISSING" });
+    expect(missing.finals.size).toBe(0);
   });
 
-  it("preserves done status and final S3 object when done WS notification throws a non-410 error", async () => {
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const wsError = Object.assign(
-      new Error("API Gateway 500 InternalServerError"),
-      { $metadata: { httpStatusCode: 500 } },
-    );
-    const ddb = createInMemoryDdb({
-      [PHOTO_ID]: {
-        photoId: PHOTO_ID,
-        connectionId: "conn-ws500",
-        status: "connected",
-        analysis: SAMPLE_ANALYSIS,
-        verdict: "nice",
-        ttl: FUTURE_TTL,
-      },
-    });
-    const s3 = createMockS3();
-    const ws = createMockWs(undefined, wsError);
-    const sleepFn = vi.fn(async () => {});
-
-    await expect(
-      handler(createS3Event(`raw/${PHOTO_ID}.jpg`), undefined, {
-        ddbClient: ddb.client,
-        s3Client: s3.client,
-        wsClient: ws.client,
-        sleepFn,
-        nowMs: NOW_MS,
-      }),
-    ).resolves.toBeUndefined();
-
-    expect(s3.commands).toHaveLength(1);
-    expect(ddb.store.get(PHOTO_ID)).toMatchObject({
-      status: "done",
-      verdict: "nice",
-    });
-    const errorStatusUpdates = ddb.commands.filter(
-      (cmd) =>
-        cmd.name === "UpdateCommand" &&
-        cmd.input.ExpressionAttributeValues?.[":status"] === "error",
-    );
-    expect(errorStatusUpdates).toHaveLength(0);
-    expect(ws.messages).toEqual([
-      {
-        connectionId: "conn-ws500",
-        payload: {
-          status: "done",
-          key: `final/${PHOTO_ID}.jpg`,
-          verdict: "nice",
-        },
-      },
-    ]);
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    const logged = JSON.parse(String(warnSpy.mock.calls[0]?.[0])) as Record<
-      string,
-      unknown
-    >;
-    expect(logged).toEqual({
-      event: "done_notification_failed",
-      photoId: PHOTO_ID,
-      error: "API Gateway 500 InternalServerError",
-    });
+  it.each(["read", "render", "write"])("recovers a transient %s failure only after the lease expires", async (stage) => {
+    const h = harness(); const error = new Error("Infrastructure unavailable");
+    if (stage === "read") h.s3.mockRejectedValueOnce(error);
+    if (stage === "render") h.render.mockRejectedValueOnce(error);
+    if (stage === "write") {
+      const send = h.s3.getMockImplementation()!;
+      h.s3.mockImplementationOnce(send).mockImplementationOnce(send).mockImplementationOnce(send).mockRejectedValueOnce(error);
+    }
+    await expect(h.run()).rejects.toThrow("Infrastructure unavailable");
+    expect(await store.get(PHOTO_ID)).toMatchObject({ status: "processing" });
+    expect((await store.get(PHOTO_ID))?.errorCode).toBeUndefined(); expect(h.ws).not.toHaveBeenCalled();
+    await expect(h.run(event(3))).rejects.toBeInstanceOf(LeaseLostError);
+    now += 45000; await h.run(event(3));
+    expect(await store.get(PHOTO_ID)).toMatchObject({ status: "done" });
   });
 
-  it("transitions to INTERNAL error and notifies kiosk when getSessionItem fails after claim", async () => {
-    const ddb = createInMemoryDdb(
-      {
-        [PHOTO_ID]: {
-          photoId: PHOTO_ID,
-          connectionId: "conn-get-fail",
-          status: "connected",
-          analysis: SAMPLE_ANALYSIS,
-          verdict: "nice",
-          ttl: FUTURE_TTL,
-        },
-      },
-      undefined,
-      { failOnGetCall: 1 },
-    );
-    const s3 = createMockS3();
-    const ws = createMockWs();
-    const sleepFn = vi.fn(async () => {});
-
-    await expect(
-      handler(createS3Event(`raw/${PHOTO_ID}.jpg`), undefined, {
-        ddbClient: ddb.client,
-        s3Client: s3.client,
-        wsClient: ws.client,
-        sleepFn,
-        nowMs: NOW_MS,
-      }),
-    ).rejects.toThrow("DDB GetItem throttled");
-
-    expect(ddb.store.get(PHOTO_ID)).toMatchObject({
-      status: "error",
-      errorCode: "INTERNAL",
-      error: "DDB GetItem throttled",
-    });
-    expect(ws.messages).toEqual([
-      {
-        connectionId: "conn-get-fail",
-        payload: {
-          status: "error",
-          code: "INTERNAL",
-          message: "DDB GetItem throttled",
-        },
-      },
-    ]);
-    expect(s3.commands).toHaveLength(0);
-    expect(sleepFn).not.toHaveBeenCalled();
+  it("recovers a crash after the final PUT via conditional PUT and verified HEAD, without overwrite", async () => {
+    const h = harness(); h.deps.store = { ...store, finish: vi.fn(store.finish).mockRejectedValueOnce(new Error("DDB unavailable")) };
+    await expect(h.run()).rejects.toThrow("DDB unavailable");
+    const saved = h.finals.get(`final/${PHOTO_ID}.jpg`);
+    expect(await store.get(PHOTO_ID)).toMatchObject({ status: "processing" });
+    now += 45000; await h.run(event(3));
+    expect(h.trace).toContain("s3:head"); expect(h.finals.get(`final/${PHOTO_ID}.jpg`)).toBe(saved);
+    expect(await store.get(PHOTO_ID)).toMatchObject({ status: "done" });
   });
 
-  it("succeeds cleanly when notifyKiosk encounters GoneException", async () => {
-    const goneErr = new GoneException({
-      message: "Connection is gone",
-      $metadata: { httpStatusCode: 410 },
-    });
-    const ddb = createInMemoryDdb({
-      [PHOTO_ID]: {
-        photoId: PHOTO_ID,
-        connectionId: "conn-gone",
-        status: "connected",
-        analysis: SAMPLE_ANALYSIS,
-        verdict: "naughty",
-        ttl: FUTURE_TTL,
-      },
-    });
-    const s3 = createMockS3();
-    const ws = createMockWs(undefined, goneErr);
-    const sleepFn = vi.fn(async () => {});
-
-    await expect(
-      handler(createS3Event(`raw/${PHOTO_ID}.jpg`), undefined, {
-        ddbClient: ddb.client,
-        s3Client: s3.client,
-        wsClient: ws.client,
-        sleepFn,
-        nowMs: NOW_MS,
-      }),
-    ).resolves.toBeUndefined();
-
-    expect(s3.commands).toHaveLength(1);
-    expect(ddb.store.get(PHOTO_ID)?.status).toBe("done");
-    expect(ws.messages).toHaveLength(1);
+  it("admits one concurrent finalizer and fences a stale worker before its final write", async () => {
+    const h = harness(); await h.run(event(1, 2));
+    let release!: () => void; let entered!: () => void;
+    const started = new Promise<void>((resolve) => { entered = resolve; });
+    const barrier = new Promise<void>((resolve) => { release = resolve; });
+    h.render.mockImplementationOnce(async () => { entered(); await barrier; return images[0]; });
+    const old = h.run(event(3)); const rejected = expect(old).rejects.toBeInstanceOf(LeaseLostError);
+    await started;
+    await expect(h.run(event(3))).rejects.toBeInstanceOf(LeaseLostError);
+    expect(h.render).toHaveBeenCalledTimes(1);
+    now += 45000; await h.run(event(3)); release(); await rejected;
+    expect(h.trace.filter((entry) => entry === "s3:put")).toHaveLength(1);
+    expect(await store.get(PHOTO_ID)).toMatchObject({ status: "done" });
   });
 
-  it("marks INTERNAL error, notifies kiosk, and rethrows on S3 CopyObjectCommand failure", async () => {
-    const s3Error = new Error("S3 AccessDenied on CopyObject");
-    const ddb = createInMemoryDdb({
-      [PHOTO_ID]: {
-        photoId: PHOTO_ID,
-        connectionId: "conn-fail",
-        status: "connected",
-        analysis: SAMPLE_ANALYSIS,
-        verdict: "nice",
-        ttl: FUTURE_TTL,
-      },
-    });
-    const s3 = createMockS3(undefined, s3Error);
-    const ws = createMockWs();
-    const sleepFn = vi.fn(async () => {});
-
-    await expect(
-      handler(createS3Event(`raw/${PHOTO_ID}.jpg`), undefined, {
-        ddbClient: ddb.client,
-        s3Client: s3.client,
-        wsClient: ws.client,
-        sleepFn,
-        nowMs: NOW_MS,
-      }),
-    ).rejects.toThrow("S3 AccessDenied on CopyObject");
-
-    expect(ddb.store.get(PHOTO_ID)).toMatchObject({
-      status: "error",
-      errorCode: "INTERNAL",
-      error: "S3 AccessDenied on CopyObject",
-    });
-
-    expect(ws.messages).toEqual([
-      {
-        connectionId: "conn-fail",
-        payload: {
-          status: "error",
-          code: "INTERNAL",
-          message: "S3 AccessDenied on CopyObject",
-        },
-      },
-    ]);
+  it.each(["done", "error"])("preserves durable %s when notification fails, then replays to the latest connection", async (status) => {
+    const h = harness();
+    if (status === "error") h.render.mockRejectedValueOnce(new TerminalInputError("INVALID_ANALYSIS", "Bad capture"));
+    h.ws.mockRejectedValueOnce(new Error("WS unavailable"));
+    await expect(h.run()).rejects.toThrow("WS unavailable");
+    expect((await store.get(PHOTO_ID))?.status).toBe(status);
+    const rendered = h.render.mock.calls.length;
+    await ddb.send(new UpdateCommand({ TableName: TABLE_NAME, Key: { photoId: PHOTO_ID },
+      UpdateExpression: "SET connectionId = :c", ExpressionAttributeValues: { ":c": "new-connection" } }));
+    await h.run(event(3));
+    expect(h.render).toHaveBeenCalledTimes(rendered);
+    expect(h.messages().at(-1)).toMatchObject({ connectionId: "new-connection", payload: { schemaVersion: 2, status } });
   });
 
-  it("preserves original S3 error when secondary error reporting fails", async () => {
-    const s3Error = new Error("Primary S3 failure");
-    const ddb = createInMemoryDdb(
-      {
-        [PHOTO_ID]: {
-          photoId: PHOTO_ID,
-          connectionId: "conn-fail2",
-          status: "connected",
-          analysis: SAMPLE_ANALYSIS,
-          verdict: "nice",
-          ttl: FUTURE_TTL,
-        },
-      },
-      undefined,
-      { failOnTargetStatus: "error" },
-    );
-    const s3 = createMockS3(undefined, s3Error);
-    const ws = createMockWs(undefined, new Error("WS secondary failure"));
-    const sleepFn = vi.fn(async () => {});
-
-    await expect(
-      handler(createS3Event(`raw/${PHOTO_ID}.jpg`), undefined, {
-        ddbClient: ddb.client,
-        s3Client: s3.client,
-        wsClient: ws.client,
-        sleepFn,
-        nowMs: NOW_MS,
-      }),
-    ).rejects.toThrow("Primary S3 failure");
-
-    expect(ws.messages).toHaveLength(0);
+  it("treats 410 as benign and does not demote done", async () => {
+    const h = harness(); h.ws.mockRejectedValueOnce(new GoneException({ message: "gone", $metadata: { httpStatusCode: 410 } }));
+    await h.run(); expect((await store.get(PHOTO_ID))?.status).toBe("done");
   });
 
-  it("uses custom STUB_DELAY_MS and defaults to 2000ms", async () => {
-    const sleepCalls: number[] = [];
-    const sleepFn = vi.fn(async (ms: number) => {
-      sleepCalls.push(ms);
-    });
-
-    const runWithDelay = async (envDelay: string | undefined) => {
-      if (envDelay === undefined) {
-        delete process.env.STUB_DELAY_MS;
-      } else {
-        process.env.STUB_DELAY_MS = envDelay;
-      }
-
-      const ddb = createInMemoryDdb({
-        [PHOTO_ID]: {
-          photoId: PHOTO_ID,
-          connectionId: "conn-delay",
-          status: "connected",
-          analysis: SAMPLE_ANALYSIS,
-          verdict: "nice",
-          ttl: FUTURE_TTL,
-        },
-      });
-      const s3 = createMockS3();
-      const ws = createMockWs();
-
-      await handler(createS3Event(`raw/${PHOTO_ID}.jpg`), undefined, {
-        ddbClient: ddb.client,
-        s3Client: s3.client,
-        wsClient: ws.client,
-        sleepFn,
-        nowMs: NOW_MS,
-      });
-    };
-
-    await runWithDelay(undefined);
-    await runWithDelay("350");
-    await runWithDelay("0");
-
-    expect(sleepCalls).toEqual([2000, 350, 0]);
+  it("propagates database failures without attempting a blanket terminal error write", async () => {
+    const h = harness(); const send = vi.fn().mockRejectedValue(new Error("DDB unavailable")); h.deps.ddbClient = { send };
+    await expect(h.run()).rejects.toThrow("DDB unavailable");
+    expect(send).toHaveBeenCalledTimes(1); expect(h.s3).not.toHaveBeenCalled(); expect(h.ws).not.toHaveBeenCalled();
+    expect((await store.get(PHOTO_ID))?.status).toBe("connected");
   });
 
-  it("validates STUB_DELAY_MS and required environment variables at the boundary", async () => {
-    expect(parseStubDelayMs(undefined)).toBe(2000);
-    expect(parseStubDelayMs("")).toBe(2000);
-    expect(parseStubDelayMs("   ")).toBe(2000);
-    expect(parseStubDelayMs("0")).toBe(0);
-    expect(parseStubDelayMs("1250")).toBe(1250);
+  it("refuses production before all side effects, including empty events", async () => {
+    vi.stubEnv("ENVIRONMENT", "prod"); const h = harness();
+    for (const input of [event(1, 2, 3), { Records: [] }]) await expect(h.run(input)).rejects.toThrow("cannot run in production");
+    expect(h.s3).not.toHaveBeenCalled(); expect(h.ws).not.toHaveBeenCalled(); expect(h.sleep).not.toHaveBeenCalled();
+    expect((await store.get(PHOTO_ID))?.receivedShots).toBeUndefined();
+  });
 
-    for (const bad of ["-1", "1.5", "abc", "Infinity", "1e3", "99999999999999999999999"]) {
+  it("bounds delay to 0–5000 and preserves default/custom injection behavior", async () => {
+    for (const [raw, expected] of [[undefined, 2000], ["", 2000], ["  ", 2000], ["0", 0], ["350", 350], ["5000", 5000]] as const) {
+      expect(parseStubDelayMs(raw)).toBe(expected);
+      await put(); vi.stubEnv("STUB_DELAY_MS", raw ?? ""); const h = harness(); await h.run();
+      expect(h.sleep).toHaveBeenCalledExactlyOnceWith(expected);
+    }
+    for (const bad of ["-1", "1.5", "abc", "Infinity", "1e3", "5001", "99999999999999999999999"]) {
       expect(() => parseStubDelayMs(bad)).toThrow(RangeError);
     }
+    vi.stubEnv("STUB_DELAY_MS", "5001"); await expect(harness().run()).rejects.toThrow(RangeError);
+  });
 
-    delete process.env.BUCKET_NAME;
-    await expect(
-      handler(createS3Event(`raw/${PHOTO_ID}.jpg`)),
-    ).rejects.toThrow("Missing required environment variable: BUCKET_NAME");
-
-    process.env.BUCKET_NAME = BUCKET;
-    delete process.env.TABLE_NAME;
-    await expect(
-      handler(createS3Event(`raw/${PHOTO_ID}.jpg`)),
-    ).rejects.toThrow("Missing required environment variable: TABLE_NAME");
-
-    process.env.TABLE_NAME = TABLE_NAME;
-    delete process.env.WS_ENDPOINT;
-    await expect(
-      handler(createS3Event(`raw/${PHOTO_ID}.jpg`)),
-    ).rejects.toThrow("Missing required environment variable: WS_ENDPOINT");
-
-    process.env.WS_ENDPOINT = WS_ENDPOINT;
-    process.env.STUB_DELAY_MS = "-50";
-    await expect(
-      handler(createS3Event(`raw/${PHOTO_ID}.jpg`)),
-    ).rejects.toThrow(RangeError);
+  it.each(["BUCKET_NAME", "TABLE_NAME", "WS_ENDPOINT"])("requires %s before I/O", async (name) => {
+    vi.stubEnv(name, ""); const h = harness();
+    await expect(h.run()).rejects.toThrow(`Missing required environment variable: ${name}`);
+    expect(h.s3).not.toHaveBeenCalled(); expect(h.ws).not.toHaveBeenCalled();
   });
 });

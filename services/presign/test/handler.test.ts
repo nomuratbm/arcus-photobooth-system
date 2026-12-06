@@ -1,12 +1,13 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import { UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { S3Client } from "@aws-sdk/client-s3";
 import type {
   DdbSendClient,
   Face,
-  FaceAnalysis,
   PhotoSessionItem,
+  ShotKey,
+  StoredShot,
 } from "../../../shared/lib/types.js";
 import {
   handler,
@@ -63,7 +64,7 @@ function makeEvent(
       body !== undefined
         ? typeof body === "string"
           ? body
-          : JSON.stringify(body)
+          : JSON.stringify({ index: 1, eventId: "default", ...body as Record<string, unknown> })
         : null,
     isBase64Encoded: false,
     requestContext: overrides.requestContext || {},
@@ -111,38 +112,25 @@ function makeMockDdb(initialItems: PhotoSessionItem[] = []): MockDdbStore {
 
   const client: DdbSendClient = {
     async send(command: unknown) {
-      if (!(command instanceof UpdateCommand)) {
-        throw new Error("Unexpected DynamoDB command");
-      }
-      commands.push(command);
-      const input = command.input;
+      const cmd = command as UpdateCommand;
+      const input = cmd.input;
       const photoId = input.Key?.photoId as string;
       const existing = items.get(photoId);
-      const nowSec = input.ExpressionAttributeValues?.[":nowSec"] as number;
-      const expectedStatus = input.ExpressionAttributeValues?.[
-        ":connected"
-      ] as string;
-
-      if (
-        !existing ||
-        existing.ttl < nowSec ||
-        existing.status !== expectedStatus
-      ) {
-        throw new ConditionalCheckFailedException({
-          $metadata: { httpStatusCode: 400 },
-          message: "The conditional request failed",
-        });
+      if (!input.UpdateExpression) return existing ? { Item: structuredClone(existing) } : {};
+      commands.push(cmd);
+      const values = input.ExpressionAttributeValues!;
+      const index = input.ExpressionAttributeNames!["#index"] as ShotKey;
+      if (!existing || existing.schemaVersion !== 2 || existing.ttl < values[":minTtl"]
+        || existing.status !== "connected" || existing.eventId !== values[":event"] || existing.shots?.[index]) {
+        throw new ConditionalCheckFailedException({ $metadata: { httpStatusCode: 400 }, message: "Conditional failure" });
       }
-
-      items.set(photoId, {
-        ...existing,
-        analysis: input.ExpressionAttributeValues?.[":analysis"] as FaceAnalysis,
-        verdict: input.ExpressionAttributeValues?.[
-          ":verdict"
-        ] as PhotoSessionItem["verdict"],
-        updatedAt: input.ExpressionAttributeValues?.[":updatedAt"] as number,
-      });
-      return {};
+      const updated: PhotoSessionItem = {
+        ...existing, shots: { ...existing.shots, [index]: values[":shot"] as StoredShot },
+        updatedAt: values[":updatedAt"] as number,
+        ...(index === "3" ? { smileRatio: values[":mean"], verdict: values[":verdict"] } : {}),
+      };
+      items.set(photoId, updated);
+      return { Attributes: structuredClone(updated) };
     },
   };
 
@@ -154,6 +142,7 @@ function makeConnectedItem(
 ): PhotoSessionItem {
   return {
     photoId: VALID_ID,
+    schemaVersion: 2, eventId: "default", shots: {},
     connectionId: "conn-123",
     status: "connected",
     ttl: NOW_SEC + 3600,
@@ -171,7 +160,7 @@ describe("presign handler", () => {
     ddb = makeMockDdb([makeConnectedItem()]);
   });
 
-  it("returns signed URL and derived verdict for valid POST request", async () => {
+  it("persists immutable shot analysis before returning a conditional URL without an early verdict", async () => {
     const result = await handler(
       makeEvent("POST", { photoId: VALID_ID, analysis: makeAnalysis() }),
       {},
@@ -183,62 +172,52 @@ describe("presign handler", () => {
     const body = JSON.parse(result.body);
     expect(body).toEqual({
       uploadUrl: FAKE_URL,
-      key: `raw/${VALID_ID}.jpg`,
-      verdict: "nice",
+      key: `raw/${VALID_ID}/1.jpg`,
       expiresIn: 180,
-      headers: { "Content-Type": "image/jpeg" },
+      headers: { "Content-Type": "image/jpeg", "If-None-Match": "*" },
     });
 
     expect(ddb.commands).toHaveLength(1);
     const cmdInput = ddb.commands[0].input;
     expect(cmdInput.TableName).toBe("test-sessions-table");
     expect(cmdInput.Key).toEqual({ photoId: VALID_ID });
-    expect(cmdInput.ConditionExpression).toBe(
-      "attribute_exists(photoId) AND #ttl >= :nowSec AND #status = :connected",
-    );
-    expect(cmdInput.UpdateExpression).toBe(
-      "SET #analysis = :analysis, #verdict = :verdict, #updatedAt = :updatedAt",
-    );
-    expect(cmdInput.ExpressionAttributeValues?.[":nowSec"]).toBe(NOW_SEC);
+    expect(cmdInput.ConditionExpression).toContain("attribute_not_exists(#shots.#index)");
+    expect(cmdInput.ExpressionAttributeValues?.[":minTtl"]).toBe(NOW_SEC + 60);
     expect(cmdInput.ExpressionAttributeValues?.[":connected"]).toBe("connected");
-    expect(cmdInput.ExpressionAttributeValues?.[":verdict"]).toBe("nice");
-    expect(cmdInput.ExpressionAttributeValues?.[":updatedAt"]).toBe(NOW_MS);
-
+    expect(cmdInput.ExpressionAttributeValues?.[":verdict"]).toBeUndefined();
     const saved = ddb.items.get(VALID_ID);
-    expect(saved?.verdict).toBe("nice");
+    expect(saved?.verdict).toBeUndefined();
+    expect(saved?.analysis).toBeUndefined();
     expect(saved?.updatedAt).toBe(NOW_MS);
-    expect(saved?.analysis?.faces).toHaveLength(1);
+    expect(saved?.shots?.["1"]?.analysis.faces).toHaveLength(1);
+    expect(saved?.shots?.["1"]?.analysisHash).toMatch(/^[a-f0-9]{64}$/);
   });
 
-  it("derives naughty verdict when smileRatio is below 0.72 and supports custom verdictFn", async () => {
-    const naughtyRes = await handler(
-      makeEvent("POST", {
-        photoId: VALID_ID,
-        analysis: makeAnalysis({ smileRatio: 0.45 }),
-      }),
-      {},
-      { signer: makeSigner(), ddbClient: ddb.client, nowMs: NOW_MS },
-    );
-
-    expect(naughtyRes.statusCode).toBe(200);
-    expect(JSON.parse(naughtyRes.body).verdict).toBe("naughty");
-    expect(ddb.items.get(VALID_ID)?.verdict).toBe("naughty");
-
-    const customRes = await handler(
-      makeEvent("POST", {
-        photoId: VALID_ID,
-        analysis: makeAnalysis({ smileRatio: 0.45 }),
-      }),
-      {},
-      {
-        signer: makeSigner(),
-        ddbClient: ddb.client,
-        nowMs: NOW_MS + 1000,
-        verdictFn: () => "nice",
-      },
-    );
-    expect(customRes.statusCode).toBe(200);
-    expect(JSON.parse(customRes.body).verdict).toBe("nice");
+  it("uses the equal capture mean only on shot 3 and supports the injected verdict function", async () => {
+    for (const custom of [false, true]) {
+      ddb = makeMockDdb([makeConnectedItem()]);
+      const ratios = [0.3, 0.3, 1.2];
+      for (const index of [1, 2, 3]) {
+        const result = await handler(makeEvent("POST", {
+          photoId: VALID_ID, index,
+          analysis: makeAnalysis({ smileRatio: ratios[index - 1], faces: Array.from({ length: index === 3 ? 20 : 1 }, () => makeFace()) }),
+        }), {}, {
+          signer: async (_client, command, options) => {
+            const stored = ddb.items.get(VALID_ID)!;
+            expect(stored.shots?.[String(index) as ShotKey]).toBeDefined();
+            if (index === 3) expect(stored.verdict).toBe(custom ? "nice" : "naughty");
+            expect(command.input.IfNoneMatch).toBe("*");
+            expect(options.signableHeaders.has("if-none-match")).toBe(true);
+            return FAKE_URL;
+          },
+          ddbClient: ddb.client, nowMs: NOW_MS, ...(custom ? { verdictFn: () => "nice" as const } : {}),
+        });
+        expect(result.statusCode).toBe(200);
+        if (index < 3) expect(JSON.parse(result.body)).not.toHaveProperty("verdict");
+        else expect(JSON.parse(result.body).verdict).toBe(custom ? "nice" : "naughty");
+      }
+      expect(ddb.items.get(VALID_ID)?.smileRatio).toBeCloseTo(0.6);
+    }
   });
 
   it("generates valid signed URL using real S3Client with content-type and host and no checksum params", async () => {
@@ -262,7 +241,7 @@ describe("presign handler", () => {
     const parsedUrl = new URL(body.uploadUrl);
 
     expect(parsedUrl.hostname).toBe("test-bucket.s3.us-east-1.amazonaws.com");
-    expect(parsedUrl.pathname).toBe(`/raw/${VALID_ID}.jpg`);
+    expect(parsedUrl.pathname).toBe(`/raw/${VALID_ID}/1.jpg`);
     expect(parsedUrl.searchParams.get("X-Amz-Expires")).toBe("180");
 
     const signedHeaders = (
@@ -270,6 +249,7 @@ describe("presign handler", () => {
     ).split(";");
     expect(signedHeaders).toContain("content-type");
     expect(signedHeaders).toContain("host");
+    expect(signedHeaders).toContain("if-none-match");
 
     for (const paramKey of parsedUrl.searchParams.keys()) {
       expect(paramKey.toLowerCase()).not.toMatch(/^x-amz-checksum-/);
@@ -349,8 +329,9 @@ describe("presign handler", () => {
 
   it("accepts 10-face and 20-face full-precision IEEE-754 payloads under 32 KB", async () => {
     for (const count of [10, 20]) {
+      ddb = makeMockDdb([makeConnectedItem()]);
       const payload = {
-        photoId: VALID_ID,
+        photoId: VALID_ID, index: 1, eventId: "default",
         analysis: makeAnalysis({
           faces: Array.from({ length: count }, (_, i) => makeFace(i)),
         }),
@@ -366,7 +347,7 @@ describe("presign handler", () => {
         { signer: makeSigner(), ddbClient: ddb.client, nowMs: NOW_MS },
       );
       expect(res.statusCode).toBe(200);
-      expect(ddb.items.get(VALID_ID)?.analysis?.faces).toHaveLength(count);
+      expect(ddb.items.get(VALID_ID)?.shots?.["1"]?.analysis.faces).toHaveLength(count);
     }
   });
 
@@ -407,7 +388,7 @@ describe("presign handler", () => {
 
   it("handles valid base64 body and rejects malformed base64 or JSON with 400", async () => {
     const validEncoded = Buffer.from(
-      JSON.stringify({ photoId: VALID_ID, analysis: makeAnalysis() }),
+      JSON.stringify({ photoId: VALID_ID, index: 1, eventId: "default", analysis: makeAnalysis() }),
       "utf-8",
     ).toString("base64");
     const okRes = await handler(
@@ -550,34 +531,32 @@ describe("presign handler", () => {
       { signer: makeSigner(), ddbClient: ddb.client, nowMs: NOW_MS },
     );
     expect(first.statusCode).toBe(200);
-    expect(JSON.parse(first.body).verdict).toBe("naughty");
-    expect(
-      (ddb.items.get(VALID_ID)?.analysis as unknown as Record<string, unknown>)
-        .injected,
-    ).toBeUndefined();
+    expect(JSON.parse(first.body)).not.toHaveProperty("verdict");
+    expect(ddb.items.get(VALID_ID)?.shots?.["1"]?.analysis).not.toHaveProperty("injected");
 
     const retry = await handler(
       makeEvent("POST", {
         photoId: VALID_ID,
-        analysis: makeAnalysis({ smileRatio: 1.1 }),
+        analysis: makeAnalysis({ smileRatio: 0.3 }),
       }),
       {},
       { signer: makeSigner(), ddbClient: ddb.client, nowMs: NOW_MS + 5000 },
     );
     expect(retry.statusCode).toBe(200);
-    expect(JSON.parse(retry.body).verdict).toBe("nice");
-    expect(ddb.items.get(VALID_ID)?.verdict).toBe("nice");
-    expect(ddb.items.get(VALID_ID)?.updatedAt).toBe(NOW_MS + 5000);
+    expect(JSON.parse(retry.body)).not.toHaveProperty("verdict");
+    expect(ddb.items.get(VALID_ID)?.verdict).toBeUndefined();
+    expect(ddb.items.get(VALID_ID)?.updatedAt).toBe(NOW_MS);
+    expect(ddb.commands).toHaveLength(1);
   });
 
-  it("accepts exact TTL boundary ttl === nowSec and rejects missing, expired, or non-connected sessions", async () => {
+  it("rejects exhausted TTL and missing, expired, or non-connected sessions", async () => {
     const boundaryDdb = makeMockDdb([makeConnectedItem({ ttl: NOW_SEC })]);
     const boundaryRes = await handler(
       makeEvent("POST", { photoId: VALID_ID, analysis: makeAnalysis() }),
       {},
       { signer: makeSigner(), ddbClient: boundaryDdb.client, nowMs: NOW_MS },
     );
-    expect(boundaryRes.statusCode).toBe(200);
+    expect(boundaryRes.statusCode).toBe(409);
 
     const rejectedStores: MockDdbStore[] = [
       makeMockDdb([]),
@@ -601,13 +580,9 @@ describe("presign handler", () => {
           },
         },
       );
-      expect(res.statusCode).toBe(400);
+      expect(res.statusCode).toBe(409);
       expect(signerCalled).toBe(false);
-      expect(JSON.parse(res.body)).toEqual({
-        code: "INVALID_ANALYSIS",
-        message:
-          "Photo session does not exist, has expired, or is no longer accepting uploads",
-      });
+      expect(JSON.parse(res.body).code).toBe("SESSION_UNAVAILABLE");
     }
   });
 
@@ -672,6 +647,105 @@ describe("presign handler", () => {
       code: "INTERNAL",
       message: "Failed to generate upload URL",
     });
+  });
+
+  it("rejects invalid indices and event segments before persistence or signing", async () => {
+    const signer = vi.fn(makeSigner());
+    for (const fields of [
+      ...[undefined, 0, 4, 1.5, "1", null].map((index) => ({ index })),
+      ...[undefined, "", "../default", "a".repeat(65)].map((eventId) => ({ eventId })),
+    ]) {
+      const result = await handler(makeEvent("POST", { photoId: VALID_ID, analysis: makeAnalysis(), ...fields }), {},
+        { signer, ddbClient: ddb.client, nowMs: NOW_MS });
+      expect(result.statusCode).toBe(400);
+    }
+    expect(signer).not.toHaveBeenCalled();
+    expect(ddb.commands).toHaveLength(0);
+  });
+
+  it("rejects out-of-sequence and mismatched-event uploads with SESSION_UNAVAILABLE", async () => {
+    for (const fields of [{ index: 2 }, { index: 3 }, { eventId: "other" }]) {
+      const result = await handler(makeEvent("POST", { photoId: VALID_ID, analysis: makeAnalysis(), ...fields }), {},
+        { signer: makeSigner(), ddbClient: ddb.client, nowMs: NOW_MS });
+      expect(result.statusCode).toBe(409);
+      expect(JSON.parse(result.body).code).toBe("SESSION_UNAVAILABLE");
+    }
+    expect(ddb.commands).toHaveLength(0);
+  });
+
+  it("accepts canonical retries but rejects changed analysis without replacing it", async () => {
+    const request = makeEvent("POST", { photoId: VALID_ID, analysis: makeAnalysis() });
+    const deps = { signer: makeSigner(), ddbClient: ddb.client, nowMs: NOW_MS };
+    expect((await handler(request, {}, deps)).statusCode).toBe(200);
+    const saved = structuredClone(ddb.items.get(VALID_ID));
+    const analysis = makeAnalysis();
+    const reordered = Object.fromEntries(Object.entries(analysis).reverse());
+    expect((await handler(makeEvent("POST", { photoId: VALID_ID, analysis: reordered }), {}, deps)).statusCode).toBe(200);
+    const conflict = await handler(makeEvent("POST", { photoId: VALID_ID, analysis: makeAnalysis({ smileRatio: 0.1 }) }), {}, deps);
+    expect(conflict.statusCode).toBe(409);
+    expect(JSON.parse(conflict.body).code).toBe("ANALYSIS_CONFLICT");
+    expect(ddb.items.get(VALID_ID)).toEqual(saved);
+    ddb.items.get(VALID_ID)!.status = "done";
+    const closed = await handler(request, {}, deps);
+    expect(JSON.parse(closed.body).code).toBe("SESSION_UNAVAILABLE");
+  });
+
+  it("clamps signed expiry to remaining TTL and refuses fewer than 60 seconds", async () => {
+    for (const remaining of [59, 60, 90, 300]) {
+      const state = makeMockDdb([makeConnectedItem({ ttl: NOW_SEC + remaining })]);
+      const signer = vi.fn(makeSigner());
+      const result = await handler(makeEvent("POST", { photoId: VALID_ID, analysis: makeAnalysis() }), {},
+        { signer, ddbClient: state.client, nowMs: NOW_MS });
+      if (remaining < 60) {
+        expect(result.statusCode).toBe(409);
+        expect(signer).not.toHaveBeenCalled();
+        expect(state.commands).toHaveLength(0);
+      } else {
+        expect(result.statusCode).toBe(200);
+        expect(JSON.parse(result.body).expiresIn).toBe(Math.min(remaining, 180));
+        expect(signer.mock.calls[0][2].expiresIn).toBe(Math.min(remaining, 180));
+        expect(signer.mock.calls[0][2].signingDate).toEqual(new Date(NOW_MS));
+      }
+    }
+  });
+
+  it("withholds URLs when persistence fails or the session closes during signing", async () => {
+    const signer = vi.fn(makeSigner());
+    const failingClient: DdbSendClient = { async send(command) {
+      if (command.input.UpdateExpression) throw new Error("write failed");
+      return ddb.client.send(command);
+    } };
+    const request = makeEvent("POST", { photoId: VALID_ID, analysis: makeAnalysis() });
+    const failure = await handler(request, {}, { signer, ddbClient: failingClient, nowMs: NOW_MS });
+    expect(failure.statusCode).toBe(500);
+    expect(signer).not.toHaveBeenCalled();
+    const closed = await handler(request, {}, {
+      ddbClient: ddb.client, nowMs: NOW_MS,
+      signer: async () => { ddb.items.get(VALID_ID)!.status = "processing"; return FAKE_URL; },
+    });
+    expect(closed.statusCode).toBe(409);
+    expect(closed.body).not.toContain(FAKE_URL);
+  });
+
+  it("logs all handled server failures in metric-filter format without sensitive values", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const request = makeEvent("POST", { photoId: VALID_ID, analysis: makeAnalysis() }, { headers: { origin: "https://kiosk.example.com" } });
+    process.env.ALLOWED_ORIGIN = "https://kiosk.example.com";
+    try {
+      delete process.env.BUCKET_NAME;
+      const missing = await handler(request, {}, { signer: makeSigner(), ddbClient: ddb.client, nowMs: NOW_MS });
+      expect(missing.headers["Access-Control-Allow-Origin"]).toBe("https://kiosk.example.com");
+      process.env.BUCKET_NAME = "test-bucket";
+      await handler(request, {}, { signer: makeSigner(), nowMs: NOW_MS, ddbClient: { async send() { throw new Error(FAKE_URL); } } });
+      await handler(request, {}, { ddbClient: ddb.client, nowMs: NOW_MS, signer: async () => { throw new Error(FAKE_URL); } });
+      expect(log.mock.calls.map(([entry]) => JSON.parse(entry))).toEqual([
+        { event: "server_error", cause: "configuration" },
+        { event: "server_error", cause: "ddb_update" },
+        { event: "server_error", cause: "signing" },
+      ]);
+      expect(JSON.stringify(log.mock.calls)).not.toContain(VALID_ID);
+      expect(JSON.stringify(log.mock.calls)).not.toContain(FAKE_URL);
+    } finally { log.mockRestore(); }
   });
 
   it("applies CORS headers only when origin matches ALLOWED_ORIGIN", async () => {

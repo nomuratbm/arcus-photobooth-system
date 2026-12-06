@@ -15,6 +15,8 @@ describe('kiosk hat-math copy stays in sync with shared/hat-math', () => {
       `Missing ${target}. Run \`npm run sync:kiosk\` in shared/hat-math.`,
     ).toBe(true);
     const actual = readFileSync(target, 'utf8');
-    expect(actual).toBe(renderSyncedContent(filename));
+    // Git may check out CRLF while the generated banner uses LF; compare source content.
+    const normalizeEol = (value: string) => value.split(String.fromCharCode(13, 10)).join(String.fromCharCode(10));
+    expect(normalizeEol(actual)).toBe(normalizeEol(renderSyncedContent(filename)));
   });
 });

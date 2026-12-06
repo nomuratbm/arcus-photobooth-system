@@ -16,7 +16,9 @@
     "@aws-sdk/lib-dynamodb": "^3.750.0"
   },
   "devDependencies": {
+    "@types/aws-lambda": "^8.10.162",
     "@types/node": "^22.13.4",
+    "dynalite": "4.0.0",
     "typescript": "^5.7.3",
     "vitest": "^3.0.5"
   }

@@ -1,10 +1,142 @@
-# Shared contracts (v2)
+# Shared contracts — three-capture v2
 
 This document defines the shared contracts between the kiosk frontend, backend Lambdas, and infrastructure for `arcus-photobooth-system` (X-Mas Edition).
 
+## Three-capture amendment: authoritative target
+
+The user authorized implementation of **three captures inside one 1200×1600 final frame**, with one verdict from the equally weighted mean of the three capture ratios. The merged single-photo services do not supersede that decision.
+
+Implementation status: the user confirmed the required team sign-off. Shared coordination, versioned notifications, WebSocket resume, immutable sequential presigning, and both three-capture renderers are integrated in repository source. The active real handler uses Sharp without Bedrock, `work/`, or an unconditional counter; legacy diagnostics remain until the release cleanup gate. The stub renders a framed contact sheet without hats. Kiosk/detector integration, Linux arm64 artifact acceptance, adoption, and rollout remain incomplete. Local verification is not deployment evidence; do not send v2 requests or resume messages to unchanged deployed services.
+
+`shared/contracts.ts` is the browser-safe, type-only DTO entry point. It reuses `Face` from `shared/hat-math/types.ts` and `FaceAnalysis`, status, verdict, and error types from `shared/lib/types.ts`. Browser code must not import the AWS-bearing `shared/lib/index.ts` barrel. The backend retains separately named `LegacyKioskMessage` types during migration; `KioskMessage` now means the versioned public DTO. The notifier preserves `schemaVersion: 2` and requires the versioned message for schema-2 sessions while retaining legacy compatibility.
+
+### Requests and responses
+
+```ts
+type ShotIndex = 1 | 2 | 3;
+type ShotKey = '1' | '2' | '3';
+type PresignRequest = {
+  photoId: string;
+  index: ShotIndex;
+  eventId: string;
+  analysis: FaceAnalysis;
+  expiresIn?: number;
+};
+type PresignResponse = {
+  uploadUrl: string;
+  key: string;
+  expiresIn: number;
+  verdict?: Verdict;
+  headers: { 'Content-Type': 'image/jpeg'; 'If-None-Match': '*' };
+};
+type KioskMessage =
+  | { schemaVersion: 2; status: 'done'; key: string; verdict: Verdict }
+  | { schemaVersion: 2; status: 'error'; code: ErrorCode; message: string };
+type ResumeRequest = { action: 'resume'; photoId: string };
+type PresignErrorCode = ErrorCode | 'ANALYSIS_CONFLICT' | 'SESSION_UNAVAILABLE';
+```
+
+`photoId` is a lowercase UUID v4 for the entire session. Accept numeric indices 1, 2, 3 in order; DynamoDB map/set indices are strings. `eventId` is a single asset-path segment matching `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`, and must match the immutable event on the session. Connect takes an optional `eventId` query parameter, otherwise uses validated `DEFAULT_EVENT_ID`; reconnect cannot change an existing event. Invalid syntax is HTTP 400/`INVALID_ANALYSIS`; a valid but mismatched event is HTTP 409/`SESSION_UNAVAILABLE` at presign.
+
+- `POST /presign` takes JSON with only the fields above; preserve strict base64 decoding, JSON media-type checks, and the 32768-byte decoded UTF-8 body limit.
+- Each accepted analysis is stored immutably before signing. Require all earlier indices to exist. Collection remains `connected`, including when shot 1's S3 event arrives before shot 2's presign request.
+- Canonical analysis means validated/normalized values serialized in fixed field order: width, height, smileRatio, faces; each face uses box (x, y, width, height), confidence, leftEye, rightEye, nose, mouthLeft, mouthRight; each point uses x, y. Preserve face-array order, normalize negative zero to zero, ignore JSON property ordering, and hash that canonical JSON with SHA-256. No rounding of finite values. The hash covers the full analysis, not just its ratio.
+- An identical canonical retry while collecting may obtain another URL for the same immutable key. Changed analysis returns HTTP 409 `{code:'ANALYSIS_CONFLICT',message}`. Missing/expired/closed sessions, mismatched events, or missing earlier indices return HTTP 409 `{code:'SESSION_UNAVAILABLE',message}`. Check session availability first; closed sessions never receive new upload URLs, even on an identical retry.
+- On accepting analysis 3, atomically store `(r1+r2+r3)/3` and `verdictFor(mean)`. Omit `verdict` from responses 1–2; require the stored aggregate verdict in response 3. Never present a single-shot verdict as the session result.
+- Expiry defaults to 180 seconds; requested values must be integers 60–300. Bound the signed lifetime by `ttl - floor(nowMs/1000)` and refuse when fewer than 60 seconds remain. Return the actual signed lifetime.
+- Sign both `Content-Type: image/jpeg` and `If-None-Match: *`, retaining the existing `WHEN_REQUIRED` checksum policy. The browser sends every returned required header. S3 rejects overwrites. A 412 is success only for this client's retry of its same preserved JPEG; any other 412 is an error. Accepted captures cannot be retaken under the same key; start a new session.
+- Error bodies remain `{code,message}`. Preserve 400/405/413/415 handling and safe 500/`INTERNAL` responses. All handled 500s emit a nonsecret structured `event=server_error`, with cause `configuration`, `ddb_update`, or `signing`. Never log signed URLs, photos, or landmarks.
+
+### Analysis, coordinates, and scoring
+
+`FaceAnalysis = {width:number;height:number;smileRatio:number;faces:Face[]}` uses the existing five-landmark Face shape. No dense-landmark or pose-angle API is introduced.
+
+- Width/height: finite integers 1–16384; product at most 32,000,000 pixels.
+- Face count: 1–20. Empty faces return 400/`NO_FACE`; malformed or entirely pose-unusable analysis returns 400/`INVALID_ANALYSIS`.
+- Confidence: finite 0–1. All five landmarks: finite and within `[0,width] × [0,height]`; eyes must not coincide. Require at least one `evaluateFace(face).isUsable` using the existing shared pose checks.
+- Preserve the reviewed box policy: positive dimensions at most 1.5 times the respective image dimension; origins at least -0.5 times it; far edges at most 1.5 times it; intersection with the image is required.
+- Smile ratio: finite 0–5. This bound is validation, not a classification threshold; ratios can exceed 1. Each capture's ratio comes from `aggregateRatio` across its usable faces. Invalid/turned faces are excluded, not counted as zero; no usable face means no capture acceptance.
+- Final mean is across the **three capture ratios**, not all faces pooled together. For ratios 0.6, 0.9, 0.9, the mean is 0.8 regardless of the three face counts. Thresholds remain unchanged and uncalibrated until consenting-sample calibration is recorded.
+- Detect the exact mirrored JPEG bytes retained for upload/retry, not an earlier preview frame or a pre-encoding canvas. Dimensions and landmarks refer to those JPEG pixels. Native capture aspect ratio is retained; 1200×1600 describes the final canvas, not raw captures.
+- Live preview landmarks stay in unmirrored video coordinates; mirror once for the overlay using the documented left/right convention. Live feedback uses the usable-face mean and approximately one-second median; this smoothed preview value is **not** the still-capture analysis.
+
+### Storage and session coordination
+
+| Data | Three-capture target |
+|---|---|
+| Raw keys | `raw/{photoId}/{index}.jpg`, indices 1–3 only |
+| Final key | `final/{photoId}.jpg` |
+| Frame assets | `assets/frames/{eventId}/nice.png`, `assets/frames/{eventId}/naughty.png` |
+| Hat asset | `assets/hats/santa.png` |
+| New `work/` writes | None |
+| Final object | Create-only JPEG, `Cache-Control: public, max-age=300`, metadata `verdict`, `photoid`, `schemaversion=2` |
+
+Session attributes (DynamoDB document form; not a browser DTO):
+
+```ts
+type ThreeShotSessionItem = {
+  schemaVersion: 2;
+  photoId: string;
+  connectionId?: string;
+  eventId: string;
+  status: 'connected' | 'processing' | 'done' | 'error';
+  ttl: number; // epoch seconds
+  shots: Partial<Record<ShotKey, {analysis: FaceAnalysis; analysisHash: string}>>;
+  receivedShots?: Set<ShotKey>; // DynamoDB string set, omitted when empty
+  smileRatio?: number; // equally weighted final mean, available after analysis 3
+  verdict?: Verdict;
+  finalKey?: string;
+  leaseToken?: string;
+  leaseExpiresAt?: number; // epoch seconds
+  errorCode?: ErrorCode;
+  error?: string;
+  updatedAt?: number; // epoch milliseconds
+};
+```
+
+The transitional `PhotoSessionItem` type still permits legacy top-level `analysis`; schema-2 writers must use `ThreeShotSessionItem` and never write that top-level field. Type declarations alone do not enforce DynamoDB fencing or serializer behavior.
+
+| Writer | Required behavior |
+|---|---|
+| Connect | Initialize schema, event, empty shots, and connected status only on a new record. Reconnect preserves collected/terminal data and renews the one-hour TTL; it never revives an expired record. No sends during `$connect`. |
+| Disconnect | Remove only the matching current connection; preserve the record and terminal result. Preserve `connectionId-index` with `KEYS_ONLY` projection. |
+| Presign | Conditional immutable sequential analysis writes on existing unexpired connected sessions; mean and verdict committed with shot 3. |
+| Receipt | Atomic string-set membership; duplicates do not increment a counter. Keep collection connected. Every event, including duplicates, rechecks all three receipts. |
+| Finalization | When all three receipts/analyses exist, conditionally claim processing with a unique 45-second lease; target Lambda timeout 30 seconds. No concurrent active finalizer. |
+| Terminal write | Require the current unexpired lease token and live session; stale workers cannot overwrite newer state. Done stores finalKey and verdict before notification. Invalid input stores a typed error. |
+| Transient failure | Throw for Lambda retry, leaving a reclaimable lease. A retry of the original event may recover after lease expiry, including a crash after writing final output. Do not acknowledge a failed finalizer as completed. |
+
+Both renderers use `If-None-Match: *` for final writes as well as fenced DynamoDB terminal writes. A delayed S3 request cannot overwrite an existing final. Recovery after a 412 performs HEAD and verifies photo ID, schema version, verdict, JPEG content type, cache control, and nonzero size; a mismatch or failed HEAD throws, never falls back to overwrite. HEAD requires scoped `s3:GetObject` on `final/*` for both processors. The user approved this addition to the original planned processor IAM matrix for both rendering processors. This approves the target policy design only; no grant has been applied, and AWS changes remain gated on inventory and deployment approval.
+
+DynamoDB TTL cleanup is asynchronous; validate lifetime in every state-changing operation. Keep strongly consistent reads. Preserve merged helper result unions and dependency injection during migration. Automatic async retries are bounded (target two attempts, maximum event age 3600 seconds); after exhaustion, approved explicit replay of one session is required before TTL expiry. Never recreate expired analyses.
+
+### Result composition, resume, and delivery
+
+The real processor loads and normalizes all three accepted JPEGs, validates decode limits, applies hats to each, and contains them without distortion or cropping in index order on an opaque 1200×1600 canvas. Preserve real backgrounds. Initial slots are `(left,top,width,height)` = `(55,83,1090,408)`, `(55,516,1090,408)`, `(55,949,1090,408)`, with one consistent solid contain background. Apply the verdict frame once, last. Do not resize the legacy tall strip into this canvas.
+
+The dev-only stub uses the same coordinator, dimensions, order, frames, stored aggregate verdict, metadata, and cache lifetime, but omits hats. It refuses `ENVIRONMENT=prod`; delay is an integer 0–5000 ms, default 2000. Exactly one processor receives raw notifications. Both reject malformed URI encoding, invalid/indexless keys, unexpected buckets, and expired sessions.
+
+After every socket open/reopen the kiosk sends `{action:'resume',photoId}`. The `$default` resume branch validates the UUID and checks that the request's connection is the session's current connection before replaying durable done/error. Nonterminal sessions produce no terminal replay. Notifications preserve `schemaVersion:2`, fetch the latest connection immediately before delivery, ignore 410 without demoting done, and surface non-410 failures. Retry/resume can replay the stored result; delivery is not exactly once.
+
+The observed development `$default` route currently invokes **disconnect**, not resume. Do not enable client resume until the tested route transition is deployed. Preserve endpoint identities. Promote the compatible kiosk/API/processor contract together during an approved paused-upload transition; never mix legacy and schema-2 sessions or roll back only one component.
+
+### Retention, security, and acceptance gate
+
+- Add a seven-day S3 expiration rule for `raw/` only, after approval of its effect on old raw objects and any noncurrent versions. S3 deletion is asynchronous, not an exact seven-day SLA. No new expiration for final photos or assets; final retention remains unresolved. Session TTL is not object retention.
+- CloudFront serves only `final/*` through private S3 OAC, with maximum cache lifetime 300 seconds. Raw/work/assets are private. Self-host pinned, licensed detector artifacts with the kiosk, not this distribution. Preserve authorized print listing/HEAD and the admin raw proxy.
+- CORS is browser policy, **not authentication**. HTTP API CORS allows the exact approved kiosk origin, POST and Content-Type; S3 CORS separately allows PUT, Content-Type and If-None-Match. Do not embed credentials or an API secret in browser code. This is a trusted-event-kiosk exposure, not a new multi-tenant authentication design.
+- Keep three back-to-back captures and the 5/10-second countdown choice. Remove the Bedrock cooldown only when the replacement flow is integrated. Licensed YuNet artifacts, real-device measurements, calibration, and visual three-panel approval remain release gates.
+- Target artifacts are Node.js 24/arm64, with bundled SDK/shared dependencies and matching Linux Sharp binaries for both renderers. Source builds now target Node 24 and bundle the SDK; both renderers pin Sharp 0.35.6. `infra/scripts/build-artifacts.sh` requires locked installs and an explicit digest-pinned Lambda image for native smoke tests. Docker is unavailable in the current environment, so no Linux artifact acceptance is claimed. Existing runtimes/configuration must be preserved on import; repository work does not authorize deployment or permission removal.
+
+Team acceptance is **confirmed by the user on behalf of the relevant owners**, in response to the explicit contract-gate question. This clears the contract prerequisite for backend, kiosk, processing/scoring, detector/calibration, and infrastructure repository work. It does not establish detector/calibration readiness, inventory completeness, artifact acceptance, or approval for AWS mutations.
+
+### Reading the retained sections below
+
+Sections 1–4 are an explicitly **historical merged single-photo baseline**, retained to explain compatibility and migration; their keys, overwritable analysis, messages, cache duration, and build examples are not the three-capture target. Sections 5–7 retain the shared geometry/scoring definitions. Where the baseline conflicts with this amendment, this amendment governs the new implementation.
+
 ---
 
-## 1. S3 keys and object layout
+## 1. Historical single-photo S3 keys and object layout
 
 Every guest session uploads one 3:4 portrait photo identified by a lowercase UUID v4 `photoId`.
 
@@ -31,7 +163,7 @@ The S3 event notification filter must match prefix `raw/` and suffix `.jpg`. Bot
 
 ---
 
-## 2. DynamoDB table and state machine
+## 2. Historical single-photo DynamoDB table and state machine
 
 The table name comes from `TABLE_NAME` (for example, `arcus-photobooth-sessions-dev`). A Global Secondary Index named in `CONNECTION_INDEX_NAME` indexes `connectionId` for `$disconnect` reverse lookup.
 
@@ -64,7 +196,7 @@ DynamoDB TTL expiration is asynchronous, so every conditional write checks `#ttl
 
 ---
 
-## 3. Presign HTTP API (`services/presign`)
+## 3. Historical single-photo presign HTTP API (`services/presign`)
 
 ### Request
 
@@ -137,7 +269,7 @@ All non-2xx JSON responses use `{ code, message }`.
 
 ---
 
-## 4. WebSocket realtime protocol, delivery, and runtime configuration
+## 4. Historical WebSocket protocol, delivery, and runtime configuration
 
 ### Connection URL
 
@@ -204,7 +336,7 @@ Because `shared/lib` imports `@aws-sdk/*` and the repository has no root workspa
 
 ## 5. Face object
 
-The kiosk detector (`apps/kiosk/lib/vision`) produces face objects, sends them inside `analysis.faces`, and shares them with `shared/scoring` and `shared/hat-math`. The canonical TypeScript definition lives in `shared/hat-math/types.ts`.
+The planned kiosk detector (`apps/kiosk/lib/vision`, not yet integrated) produces face objects for `analysis.faces`, `shared/scoring`, and `shared/hat-math`. The canonical TypeScript definition lives in `shared/hat-math/types.ts` and is re-exported by `shared/contracts.ts`.
 
 ```ts
 type Point = { x: number; y: number };
@@ -221,7 +353,7 @@ type Face = {
 
 Coordinate and mirroring rules:
 
-- Coordinates are pixels of the image the face was detected on. For the uploaded photo, coordinates match the uploaded 3:4 still.
+- Coordinates are pixels of the image the face was detected on. For each uploaded capture, coordinates match that exact mirrored JPEG at its native aspect ratio; only the final canvas is fixed at 3:4.
 - Left and right mean as seen in the image, so on an upright face `leftEye.x < rightEye.x`. YuNet reports landmarks from the subject's point of view (its right eye is on the image left), so the detector must remap them.
 - Live detection returns faces in raw (unmirrored) video pixels. The live overlay mirrors them with `mirrorFace()` because the preview is shown mirrored. The captured still is mirrored before detection, so its landmarks already match the uploaded JPEG.
 

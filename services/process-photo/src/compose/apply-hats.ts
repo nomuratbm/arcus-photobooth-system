@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type OverlayOptions } from 'sharp';
 import {
   HAT_CONFIG,
   computeHatTransform,
@@ -112,7 +112,7 @@ export async function applyHats(
   const hatMeta = await sharp(hat).metadata();
   if (!hatMeta.width || !hatMeta.height) throw new Error('Could not read the hat image size.');
 
-  const overlays: sharp.OverlayOptions[] = [];
+  const overlays: OverlayOptions[] = [];
   const list = Array.isArray(faces) ? faces : [];
   for (let i = 0; i < list.length; i++) {
     try {

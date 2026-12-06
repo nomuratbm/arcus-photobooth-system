@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import sharp from 'sharp';
+import sharp, { type OverlayOptions } from 'sharp';
 import {
   scaleFace,
   type Face,
@@ -376,7 +376,7 @@ export async function renderContactSheet(
   const sheetW = pad + cols * (thumbW + pad);
   const sheetH = headerH + pad + rows * (thumbH + captionH + pad);
 
-  const composites: sharp.OverlayOptions[] = [];
+  const composites: OverlayOptions[] = [];
 
   const headerSvg = `
     <svg width="${sheetW}" height="${headerH}" xmlns="http://www.w3.org/2000/svg">

@@ -280,17 +280,10 @@ describe("e2e-runner offline behavior", () => {
           ws.close();
         }, 10);
       } else if (testScenario === "fast_completion") {
-        setTimeout(() => {
-          if (activePhotoId && ws.readyState === 1) {
-            ws.send(
-              JSON.stringify({
-                status: "done",
-                key: `final/${activePhotoId}.jpg`,
-                verdict: activeVerdict,
-              }),
-            );
-          }
-        }, 5);
+        // This completion can precede presign; use this socket's ID, not the previous request's ID.
+        if (photoId && ws.readyState === 1) {
+          ws.send(JSON.stringify({ status: "done", key: `final/${photoId}.jpg`, verdict: "nice" }));
+        }
       }
     });
 

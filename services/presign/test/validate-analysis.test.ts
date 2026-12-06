@@ -7,6 +7,7 @@ import {
   MAX_BOX_SCALE,
   MAX_FACES,
   MAX_IMAGE_DIMENSION,
+  MAX_IMAGE_PIXELS,
   validateAnalysis,
 } from "../src/validate-analysis.js";
 import { SCORING_CONFIG, verdictFor } from "../../../shared/scoring/index.js";
@@ -283,7 +284,7 @@ describe("validateAnalysis", () => {
     }
   });
 
-  it("rejects zero eye distance and accepts non-zero eye distance", () => {
+  it("rejects coincident eyes and nonzero eye spacing with unusable pose", () => {
     const coincident = validateAnalysis(
       makeAnalysis({
         faces: [
@@ -309,7 +310,8 @@ describe("validateAnalysis", () => {
         ],
       }),
     );
-    expect(verticalOffset.ok).toBe(true);
+    expect(verticalOffset).toMatchObject({ ok: false, code: "INVALID_ANALYSIS" });
+    expect(validateAnalysis(makeAnalysis()).ok).toBe(true);
   });
 
   it("validates confidence, smileRatio, and image dimensions boundaries", () => {
@@ -338,7 +340,7 @@ describe("validateAnalysis", () => {
       validateAnalysis(
         makeAnalysis({
           width: MAX_IMAGE_DIMENSION,
-          height: MAX_IMAGE_DIMENSION,
+          height: 1900,
           smileRatio: 5,
           faces: [makeFace({ confidence: 1 })],
         }),
@@ -376,6 +378,24 @@ describe("validateAnalysis", () => {
         expect(result.code).toBe("INVALID_ANALYSIS");
       }
     }
+  });
+
+  it("enforces the 32-million-pixel product while retaining independent dimension bounds", () => {
+    expect(MAX_IMAGE_PIXELS).toBe(32_000_000);
+    expect(validateAnalysis(makeAnalysis({ width: 8000, height: 4000 })).ok).toBe(true);
+    expect(validateAnalysis(makeAnalysis({ width: 8001, height: 4000 })))
+      .toMatchObject({ ok: false, code: "INVALID_ANALYSIS" });
+    expect(validateAnalysis(makeAnalysis({ width: MAX_IMAGE_DIMENSION, height: MAX_IMAGE_DIMENSION })).ok).toBe(false);
+    expect(validateAnalysis(makeAnalysis({ width: 1900, height: MAX_IMAGE_DIMENSION })).ok).toBe(true);
+  });
+
+  it("requires one pose-usable face without discarding other bounded faces", () => {
+    const turned = makeFace({ nose: { x: 890, y: 1100 } });
+    expect(validateAnalysis(makeAnalysis({ faces: [turned, turned] })))
+      .toMatchObject({ ok: false, code: "INVALID_ANALYSIS" });
+    const mixed = validateAnalysis(makeAnalysis({ faces: [turned, makeFace()] }));
+    expect(mixed.ok).toBe(true);
+    if (mixed.ok) expect(mixed.analysis.faces).toHaveLength(2);
   });
 
   it("derives nice vs naughty around SCORING_CONFIG.smileThreshold and supports custom verdictFn", () => {

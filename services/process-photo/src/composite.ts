@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type OverlayOptions } from 'sharp';
 import { FRAME_LAYOUT } from './frame-layout.js';
 import type { SlotInput } from './types.js';
 
@@ -99,7 +99,7 @@ export async function compositeStrip(
   }
 
   // Build each slot tile, then place it at its rectangle on the canvas.
-  const layerInputs: sharp.OverlayOptions[] = [];
+  const layerInputs: OverlayOptions[] = [];
   for (let i = 0; i < rects.length; i++) {
     const rect = rects[i];
     const tile = await buildSlotTile(

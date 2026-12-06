@@ -3,7 +3,29 @@ import {
   PostToConnectionCommand,
 } from "@aws-sdk/client-apigatewaymanagementapi";
 import { GetCommand } from "@aws-sdk/lib-dynamodb";
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { ModuleKind, ScriptTarget, transpileModule } from "typescript";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type {
+  ErrorCode,
+  Face,
+  FaceAnalysis,
+  KioskMessage,
+  PhotoStatus,
+  PresignErrorCode,
+  PresignRequest,
+  PresignResponse,
+  ResumeRequest,
+  ShotIndex,
+  ShotKey,
+} from "../../contracts.js";
+import type { Face as GeometryFace } from "../../hat-math/types.js";
+import type {
+  FaceAnalysis as BackendAnalysis,
+  KioskMessage as BackendMessage,
+  LegacyKioskMessage,
+  ThreeShotSessionItem,
+} from "../types.js";
 import {
   getWebSocketClient,
   normalizeWsEndpoint,
@@ -31,6 +53,80 @@ function createDdbStub(
     },
   };
 }
+
+describe("three-capture public contracts", () => {
+  it("reuses canonical geometry, analysis, status and backend message types", () => {
+    expectTypeOf<Face>().toEqualTypeOf<GeometryFace>();
+    expectTypeOf<FaceAnalysis>().toEqualTypeOf<BackendAnalysis>();
+    expectTypeOf<PhotoStatus>().toEqualTypeOf<"connected" | "processing" | "done" | "error">();
+    expectTypeOf<KioskMessage>().toEqualTypeOf<BackendMessage>();
+    expectTypeOf<ShotIndex>().toEqualTypeOf<1 | 2 | 3>();
+    expectTypeOf<ShotKey>().toEqualTypeOf<"1" | "2" | "3">();
+    expectTypeOf<PresignRequest["index"]>().toEqualTypeOf<ShotIndex>();
+    expectTypeOf<PresignRequest["analysis"]>().toEqualTypeOf<FaceAnalysis>();
+    expectTypeOf<ResumeRequest>().toEqualTypeOf<{ action: "resume"; photoId: string }>();
+  });
+
+  it("requires schema 2 on public messages without removing the legacy protocol", () => {
+    expectTypeOf<KioskMessage["schemaVersion"]>().toEqualTypeOf<2>();
+    expectTypeOf<LegacyKioskMessage>().not.toMatchTypeOf<KioskMessage>();
+    const done: KioskMessage = {
+      schemaVersion: 2, status: "done", key: `final/${PHOTO_ID}.jpg`, verdict: "nice",
+    };
+    const error: KioskMessage = {
+      schemaVersion: 2, status: "error", code: "INVALID_ANALYSIS", message: "Invalid capture",
+    };
+    expect(JSON.parse(JSON.stringify(done)).schemaVersion).toBe(2);
+    expect(JSON.parse(JSON.stringify(error)).schemaVersion).toBe(2);
+    expectTypeOf<Exclude<PresignErrorCode, ErrorCode>>()
+      .toEqualTypeOf<"ANALYSIS_CONFLICT" | "SESSION_UNAVAILABLE">();
+    expectTypeOf<Extract<KioskMessage, { status: "error" }>["code"]>()
+      .toEqualTypeOf<ErrorCode>();
+  });
+
+  it("requires conditional-upload headers and permits omission of early verdicts", () => {
+    expectTypeOf<PresignResponse["headers"]>().toEqualTypeOf<{
+      "Content-Type": "image/jpeg";
+      "If-None-Match": "*";
+    }>();
+    const payload: PresignResponse = {
+      uploadUrl: "https://example.invalid/upload",
+      key: `raw/${PHOTO_ID}/1.jpg`,
+      expiresIn: 180,
+      headers: { "Content-Type": "image/jpeg", "If-None-Match": "*" },
+    };
+    expect(payload).not.toHaveProperty("verdict");
+  });
+
+  it("separates required schema-2 session data from legacy top-level analysis", () => {
+    expectTypeOf<ThreeShotSessionItem["schemaVersion"]>().toEqualTypeOf<2>();
+    expectTypeOf<ThreeShotSessionItem["eventId"]>().toEqualTypeOf<string>();
+    expectTypeOf<ThreeShotSessionItem["analysis"]>().toEqualTypeOf<undefined>();
+    expectTypeOf<ThreeShotSessionItem["receivedShots"]>()
+      .toEqualTypeOf<Set<ShotKey> | undefined>();
+    const session: ThreeShotSessionItem = {
+      schemaVersion: 2, photoId: PHOTO_ID, eventId: "default",
+      status: "connected", ttl: 1_800_000_000, shots: {},
+    };
+    expect(session).not.toHaveProperty("receivedShots");
+    expect(session).not.toHaveProperty("analysis");
+  });
+
+  it("erases the public entry point without importing backend or Node runtimes", () => {
+    const source = readFileSync(new URL("../../contracts.ts", import.meta.url), "utf8");
+    const compiled = transpileModule(source, {
+      compilerOptions: {
+        module: ModuleKind.ESNext,
+        target: ScriptTarget.ES2022,
+        removeComments: true,
+        verbatimModuleSyntax: true,
+      },
+      reportDiagnostics: true,
+    });
+    expect(compiled.diagnostics).toEqual([]);
+    expect(compiled.outputText.trim()).toBe("export {};");
+  });
+});
 
 describe("notify-kiosk", () => {
   describe("normalizeWsEndpoint", () => {
@@ -101,6 +197,45 @@ describe("notify-kiosk", () => {
   });
 
   describe("notifyKiosk", () => {
+    it.each(["done", "error"] as const)("preserves schemaVersion on durable %s messages", async (status) => {
+      const message: KioskMessage = status === "done"
+        ? { schemaVersion: 2, status, key: `final/${PHOTO_ID}.jpg`, verdict: "nice" }
+        : { schemaVersion: 2, status, code: "NO_FACE", message: "No usable faces" };
+      const session: ThreeShotSessionItem = {
+        schemaVersion: 2, photoId: PHOTO_ID, eventId: "default", shots: {}, status,
+        connectionId: "latest", ttl: 1800000000, verdict: "nice", finalKey: `final/${PHOTO_ID}.jpg`,
+        errorCode: "NO_FACE", error: "No usable faces",
+      };
+      const sent: PostToConnectionCommand[] = [];
+      const options = {
+        tableName: TABLE, wsEndpoint: WS_ENDPOINT, photoId: PHOTO_ID, message,
+        nowMs: 1700000000000, ddbClient: createDdbStub(() => session),
+        wsClient: { async send(command: PostToConnectionCommand) { sent.push(command); return {}; } },
+      };
+      await notifyKiosk(options);
+      expect(JSON.parse(Buffer.from(sent[0].input.Data as Uint8Array).toString())).toEqual(message);
+      const { schemaVersion: _, ...legacy } = message;
+      await expect(notifyKiosk({ ...options, message: legacy })).rejects.toThrow("durable versioned");
+      expect(sent).toHaveLength(1);
+    });
+
+    it("does not deliver schema-2 results to a superseded resume connection or expired session", async () => {
+      const session: ThreeShotSessionItem = {
+        schemaVersion: 2, photoId: PHOTO_ID, eventId: "default", shots: {}, status: "done",
+        connectionId: "new", ttl: 1700000001, verdict: "nice", finalKey: `final/${PHOTO_ID}.jpg`,
+      };
+      const options = {
+        tableName: TABLE, wsEndpoint: WS_ENDPOINT, photoId: PHOTO_ID,
+        message: { schemaVersion: 2 as const, status: "done" as const, key: session.finalKey!, verdict: "nice" as const },
+        ddbClient: createDdbStub(() => session),
+        wsClient: { async send() { throw new Error("Must not send"); } },
+      };
+      expect(await notifyKiosk({ ...options, nowMs: 1700000000000, expectedConnectionId: "old" }))
+        .toEqual({ delivered: false, reason: "no_connection" });
+      expect(await notifyKiosk({ ...options, nowMs: 1700000001000 }))
+        .toEqual({ delivered: false, reason: "no_connection" });
+    });
+
     it("delivers done message with verdict to the active connectionId", async () => {
       const sent: PostToConnectionCommand[] = [];
       const ddbClient = createDdbStub(() => ({

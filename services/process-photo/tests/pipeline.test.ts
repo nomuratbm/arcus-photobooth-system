@@ -175,7 +175,7 @@ describe('pipeline orchestration', () => {
     expect(meta.width).toBe(896);
     expect(meta.height).toBe(1200);
     expect(result.timings.totalMs).toBeGreaterThanOrEqual(0);
-  });
+  }, 15000);
 
   it('runs end-to-end with Member 7 applyHats, applyFrame, and Sharp JPEG encoding on guest_sample.jpg', async () => {
     const sampleBuffer = fs.readFileSync(GUEST_SAMPLE_PATH);
@@ -252,7 +252,7 @@ describe('pipeline orchestration', () => {
       assets, photoId, bucket: 'test-bucket',
     })).rejects.toMatchObject({ code: 'INVALID_ANALYSIS', stage: 'pipeline-validate' });
     expect(upload).not.toHaveBeenCalled();
-  });
+  }, 15000);
 
   it('rejects invalid image, missing/empty faces, and missing/invalid verdict before invoking stages', async () => {
     const assets = await createTestAssets();

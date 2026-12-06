@@ -66,6 +66,7 @@ scratch/
 *.tmp
 *.bak
 *.out
+.qoder/
 
 # Archives
 *.zip
@@ -83,3 +84,10 @@ Thumbs.db
 
 # Project Specific
 /arcus-photobooth-system*/
+
+# Local infrastructure inventories and deployment artifacts
+/infra/adoption/inventory.dev.json
+/infra/adoption/inventory.prod.json
+/infra/adoption/resources-to-import.*.json
+!/infra/adoption/resources-to-import.schema.json
+/infra/.build/

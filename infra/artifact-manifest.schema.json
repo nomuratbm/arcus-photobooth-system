@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arcus.example/schemas/artifact-manifest.json",
+  "title": "Locally verified Lambda artifacts",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "artifacts"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["service", "commit", "architecture", "runtime", "zipPath", "sha256", "compressedBytes", "nativeSmoke", "smokeImage", "sourceDirty"],
+        "properties": {
+          "service": { "enum": ["process-photo", "process-photo-stub", "presign", "ws-connect", "ws-disconnect"] },
+          "commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+          "architecture": { "const": "arm64" },
+          "runtime": { "const": "nodejs24.x" },
+          "zipPath": { "type": "string", "minLength": 1, "pattern": "\\.zip$" },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "compressedBytes": { "type": "integer", "minimum": 1, "maximum": 52428800 },
+          "nativeSmoke": { "const": true },
+          "smokeImage": { "type": "string", "pattern": "^public\\.ecr\\.aws/lambda/nodejs@sha256:[a-f0-9]{64}$" },
+          "sourceDirty": { "type": "boolean", "description": "True artifacts are local verification only; deployment tooling must reject them." }
+        }
+      }
+    }
+  }
+}

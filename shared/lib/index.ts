@@ -17,16 +17,27 @@ export type {
   KioskDoneMessage,
   KioskErrorMessage,
   KioskMessage,
+  LegacyKioskDoneMessage,
+  LegacyKioskErrorMessage,
+  LegacyKioskMessage,
   NotifyKioskOptions,
   NotifyKioskResult,
   PhotoSessionItem,
   PhotoStatus,
   Point,
+  PresignErrorCode,
+  PresignRequest,
+  PresignResponse,
+  ResumeRequest,
   S3SendClient,
   SetStatusOptions,
   SetStatusResult,
   SetStatusTransition,
+  ShotIndex,
+  ShotKey,
+  StoredShot,
   TargetPhotoStatus,
+  ThreeShotSessionItem,
   Verdict,
   WsSendClient,
 } from "./types.js";
@@ -34,7 +45,10 @@ export {
   UUID_V4_RE,
   buildFinalPhotoKey,
   buildRawPhotoKey,
+  buildRawShotKey,
   parseRawPhotoKey,
+  parseRawShotKey,
+  validateEventId,
   validatePhotoId,
 } from "./photo-id.js";
 export {
@@ -50,4 +64,9 @@ export {
   normalizeWsEndpoint,
   notifyKiosk,
   resetWebSocketClient,
+  terminalSessionMessage,
 } from "./notify-kiosk.js";
+export { acceptShotAnalysis, AnalysisAcceptanceError, canonicalAnalysisHash, createSessionStore, epochSeconds, FINALIZATION_LEASE_SECONDS, isLiveSession, LeaseLostError } from "./session-store.js";
+export type { AcceptShotAnalysisOptions, SessionStore } from "./session-store.js";
+export { createThreeShotHandler, TerminalInputError } from "./three-shot.js";
+export type { SessionProcessorDependencies, SessionRenderInput, SessionShot } from "./three-shot.js";

@@ -1,8 +1,22 @@
 import dotenv from 'dotenv';
-import type { ServiceConfig } from './types.js';
+import type { ProcessorConfig, ServiceConfig } from './types.js';
 
 // Load local .env if present (useful in local dev / test runs)
 dotenv.config();
+
+export function getProcessorConfig(): ProcessorConfig {
+  const bucketName = process.env.BUCKET_NAME?.trim();
+  const tableName = process.env.TABLE_NAME?.trim();
+  const wsEndpoint = process.env.WS_ENDPOINT?.trim();
+  if (!bucketName || !tableName || !wsEndpoint) {
+    throw new Error('Missing required processor configuration: BUCKET_NAME, TABLE_NAME, WS_ENDPOINT');
+  }
+  const endpoint = new URL(wsEndpoint);
+  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
+    throw new Error('WS_ENDPOINT must be an HTTPS management endpoint');
+  }
+  return { bucketName, tableName, wsEndpoint };
+}
 
 export function getConfig(): ServiceConfig {
   const bucketName = process.env.BUCKET_NAME || '';

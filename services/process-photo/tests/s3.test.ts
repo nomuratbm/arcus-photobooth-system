@@ -8,6 +8,7 @@ import {
   buildCutoutKey,
   readPhotoFromS3,
   readRawPhotoFromS3,
+  readSessionRawPhoto,
   saveFinalJpegToS3,
   writeFinalPhotoToS3,
   resetS3Client,
@@ -24,6 +25,7 @@ vi.mock('@aws-sdk/client-s3', async () => {
     S3Client: vi.fn(),
     GetObjectCommand: vi.fn((args) => ({ ...args, _type: 'GetObjectCommand' })),
     PutObjectCommand: vi.fn((args) => ({ ...args, _type: 'PutObjectCommand' })),
+    HeadObjectCommand: vi.fn((args) => ({ ...args, _type: 'HeadObjectCommand' })),
   };
 });
 
@@ -105,7 +107,7 @@ describe('S3 Read & Write Operations', () => {
         Key: 'final/photo-789.jpg',
         Body: imageBuffer,
         ContentType: 'image/jpeg',
-        CacheControl: 'public, max-age=86400',
+        CacheControl: 'public, max-age=300',
       })
     );
   });
@@ -274,12 +276,13 @@ describe('v2 Final JPEG Upload with Verdict Metadata (final/{photoId}.jpg)', () 
           Body: jpegBody,
           ContentType: 'image/jpeg',
           CacheControl: FINAL_CACHE_CONTROL,
-          Metadata: { verdict },
+          Metadata: { verdict, photoid: VALID_PHOTO_ID, schemaversion: '2' },
+          IfNoneMatch: '*',
         })
       );
     }
 
-    expect(FINAL_CACHE_CONTROL).toBe('public, max-age=86400');
+    expect(FINAL_CACHE_CONTROL).toBe('public, max-age=300');
 
     // 4-arg writeFinalPhotoToS3 delegates to the same v2 upload contract
     const viaWrite = await writeFinalPhotoToS3(
@@ -291,7 +294,7 @@ describe('v2 Final JPEG Upload with Verdict Metadata (final/{photoId}.jpg)', () 
     expect(viaWrite).toBe(`final/${VALID_PHOTO_ID}.jpg`);
   });
 
-  it('C. targets the exact same deterministic key on repeated retries (idempotent overwrite)', async () => {
+  it('C. targets the same deterministic key using create-only conditional writes', async () => {
     const mockSend = vi.fn().mockResolvedValue({});
     (S3Client as any).mockImplementation(() => ({ send: mockSend }));
 
@@ -316,6 +319,58 @@ describe('v2 Final JPEG Upload with Verdict Metadata (final/{photoId}.jpg)', () 
     expect(mockSend).toHaveBeenCalledTimes(2);
     expect(mockSend.mock.calls[0][0].Key).toBe(`final/${VALID_PHOTO_ID}.jpg`);
     expect(mockSend.mock.calls[1][0].Key).toBe(`final/${VALID_PHOTO_ID}.jpg`);
+    expect(mockSend.mock.calls.every(([command]) => command.IfNoneMatch === '*')).toBe(true);
+  });
+
+  it('recovers a 412 only after HEAD confirms this schema-2 session and verdict', async () => {
+    const send = vi.fn().mockRejectedValueOnce({ $metadata: { httpStatusCode: 412 } }).mockResolvedValueOnce({
+      Metadata: { verdict: 'nice', photoid: VALID_PHOTO_ID, schemaversion: '2' },
+      ContentType: 'image/jpeg', CacheControl: FINAL_CACHE_CONTROL, ContentLength: 100,
+    });
+    const key = await saveFinalJpegToS3({ bucket: 'arcus-bucket', photoId: VALID_PHOTO_ID,
+      jpegBuffer: Buffer.from('retry'), verdict: 'nice' }, { send });
+    expect(key).toBe(`final/${VALID_PHOTO_ID}.jpg`);
+    expect(send.mock.calls.map(([command]) => command._type)).toEqual(['PutObjectCommand', 'HeadObjectCommand']);
+  });
+
+  it.each(['verdict', 'photoid', 'schemaversion', 'ContentType', 'ContentLength', 'CacheControl'])(
+    'never overwrites or accepts an existing object with mismatched %s', async (field) => {
+      const existing: Record<string, any> = {
+        Metadata: { verdict: 'nice', photoid: VALID_PHOTO_ID, schemaversion: '2' },
+        ContentType: 'image/jpeg', CacheControl: FINAL_CACHE_CONTROL, ContentLength: 100,
+      };
+      if (field in existing.Metadata) existing.Metadata[field] = 'wrong';
+      else existing[field] = field === 'ContentLength' ? 0 : 'wrong';
+      const send = vi.fn().mockRejectedValueOnce({ name: 'PreconditionFailed' }).mockResolvedValueOnce(existing);
+      await expect(saveFinalJpegToS3({ bucket: 'arcus-bucket', photoId: VALID_PHOTO_ID,
+        jpegBuffer: Buffer.from('retry'), verdict: 'nice' }, { send })).rejects.toThrow('does not match');
+      expect(send).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('throws retryable conflict and HEAD failures without an unconditional PUT fallback', async () => {
+    const input = { bucket: 'arcus-bucket', photoId: VALID_PHOTO_ID, jpegBuffer: Buffer.from('retry'), verdict: 'nice' as const };
+    const conflict = vi.fn().mockRejectedValue({ $metadata: { httpStatusCode: 409 } });
+    await expect(saveFinalJpegToS3(input, { send: conflict })).rejects.toMatchObject({ code: 'INTERNAL' });
+    expect(conflict).toHaveBeenCalledTimes(1);
+    const denied = new Error('HEAD denied');
+    const send = vi.fn().mockRejectedValueOnce({ name: 'PreconditionFailed' }).mockRejectedValueOnce(denied);
+    await expect(saveFinalJpegToS3(input, { send })).rejects.toBe(denied);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads strict indexed JPEG keys and leaves infrastructure failures retryable', async () => {
+    const send = vi.fn().mockResolvedValue({ Body: Buffer.from('jpeg') });
+    expect(await readSessionRawPhoto('arcus-bucket', `raw/${VALID_PHOTO_ID}/1.jpg`, { send })).toEqual(Buffer.from('jpeg'));
+    for (const key of [`raw/${VALID_PHOTO_ID}.jpg`, `raw/${VALID_PHOTO_ID}/4.jpg`, 'raw/%ZZ/1.jpg', 'work/x/1.png']) {
+      await expect(readSessionRawPhoto('arcus-bucket', key, { send })).rejects.toMatchObject({ code: 'INVALID_ANALYSIS' });
+    }
+    expect(send).toHaveBeenCalledTimes(1);
+    send.mockResolvedValueOnce({ Body: Buffer.alloc(0) });
+    await expect(readSessionRawPhoto('arcus-bucket', `raw/${VALID_PHOTO_ID}/1.jpg`, { send }))
+      .rejects.toMatchObject({ code: 'INVALID_ANALYSIS' });
+    const error = new Error('S3 unavailable'); send.mockRejectedValueOnce(error);
+    await expect(readSessionRawPhoto('arcus-bucket', `raw/${VALID_PHOTO_ID}/1.jpg`, { send })).rejects.toBe(error);
   });
 
   it('E. rejects missing/invalid bucket, photoId, JPEG buffer, or verdict before calling S3', async () => {

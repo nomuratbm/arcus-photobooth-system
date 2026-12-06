@@ -4,10 +4,15 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "node --test --experimental-test-module-mocks test/*.test.mjs"
+    "pretest": "npm --prefix ../../shared/lib run build",
+    "test": "node --test --experimental-test-module-mocks test/*.test.mjs",
+    "build": "npm --prefix ../../shared/lib run build && esbuild index.mjs --bundle --platform=node --target=node24 --format=esm --outfile=dist/index.mjs --metafile=dist/meta.json --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.700.0",
     "@aws-sdk/lib-dynamodb": "^3.700.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
   }
 }

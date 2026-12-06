@@ -30,8 +30,7 @@ function isNotFound(err: unknown): boolean {
     e?.name === 'NoSuchKey' ||
     e?.name === 'NotFound' ||
     e?.Code === 'NoSuchKey' ||
-    e?.$metadata?.httpStatusCode === 404 ||
-    e?.$metadata?.httpStatusCode === 403 // S3 returns 403 for missing keys without ListBucket
+    e?.$metadata?.httpStatusCode === 404
   );
 }
 
@@ -45,6 +44,7 @@ async function getCached(bucket: string, key: string, getObject: GetObjectFn): P
       if (isNotFound(err)) {
         throw new ComposeError('ASSET_MISSING', `Asset not found: s3://${bucket}/${key}`, { cause: err });
       }
+      // A 403 can mean a broken role policy; do not close the guest session as bad input.
       throw err;
     });
     cache.set(id, pending);

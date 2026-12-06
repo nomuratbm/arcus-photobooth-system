@@ -6,10 +6,11 @@ import {
   type Point,
   type Verdict,
 } from "../../../shared/lib/types.js";
-import { verdictFor } from "../../../shared/scoring/index.js";
+import { evaluateFace, verdictFor } from "../../../shared/scoring/index.js";
 
 export const MAX_FACES = 20;
 export const MAX_IMAGE_DIMENSION = 16384;
+export const MAX_IMAGE_PIXELS = 32_000_000;
 export const MIN_SMILE_RATIO = 0;
 export const MAX_SMILE_RATIO = 5;
 export const MAX_BOX_SCALE = 1.5;
@@ -256,6 +257,10 @@ export function validateAnalysis(
     );
   }
 
+  if (width * height > MAX_IMAGE_PIXELS) {
+    return invalid(`Analysis cannot exceed ${MAX_IMAGE_PIXELS} pixels`);
+  }
+
   if (!Array.isArray(faces)) {
     return invalid("Analysis faces must be an array");
   }
@@ -290,6 +295,10 @@ export function validateAnalysis(
     return invalid(
       `Analysis smileRatio must be a finite number in [${MIN_SMILE_RATIO}, ${MAX_SMILE_RATIO}]`,
     );
+  }
+
+  if (!normalizedFaces.some((face) => evaluateFace(face).isUsable)) {
+    return invalid("Analysis must contain at least one pose-usable face");
   }
 
   const deriveVerdict = options?.verdictFn ?? verdictFor;

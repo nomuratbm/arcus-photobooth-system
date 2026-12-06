@@ -5,6 +5,12 @@ import {
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import type { PhotoSessionRecord, PhotoStatus } from './types.js';
+import { createSessionStore, type DdbSendClient, type SessionStore } from '../../../shared/lib/index.js';
+
+/** Active schema-2 path: all receipts and status writes use the shared fenced store. */
+export function getProcessorSessionStore(tableName: string, client?: DdbSendClient): SessionStore {
+  return createSessionStore(tableName, client ?? getDynamoDBDocumentClient());
+}
 
 let ddbDocClientInstance: DynamoDBDocumentClient | null = null;
 

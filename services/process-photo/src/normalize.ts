@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type Metadata } from 'sharp';
 import { getConfig } from './config.js';
 import { readRawPhotoFromS3 } from './s3.js';
 import {
@@ -231,7 +231,7 @@ export async function normalizeRawPhoto(
 
   validateFaceAnalysis(analysis);
 
-  let metadata: sharp.Metadata;
+  let metadata: Metadata;
   try {
     metadata = await sharp(rawBuffer).metadata();
   } catch (error: unknown) {

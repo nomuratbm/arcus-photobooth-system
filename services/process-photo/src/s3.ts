@@ -1,8 +1,8 @@
-import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, GetObjectCommand, PutObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 import { ProcessingError, type Verdict } from './types.js';
+import { parseRawShotKey, TerminalInputError, type S3SendClient } from '../../../shared/lib/index.js';
 
-/** Matches the 24-hour public cache policy already established in `writeFinalPhotoToS3`. */
-export const FINAL_CACHE_CONTROL = 'public, max-age=86400';
+export const FINAL_CACHE_CONTROL = 'public, max-age=300';
 
 export const UUID_V4_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -242,6 +242,19 @@ export async function writeCutoutToS3(
   return key;
 }
 
+/** Strict indexed reader shared by the real and development processors. */
+export async function readSessionRawPhoto(bucket: string, key: string, client?: S3SendClient): Promise<Buffer> {
+  if (!bucket.trim() || parseRawShotKey(key)?.key !== key) {
+    throw new TerminalInputError('INVALID_ANALYSIS', 'Invalid raw capture location');
+  }
+  const response = await (client ?? getS3Client()).send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  if (!response.Body) throw new Error('S3 returned no capture body');
+  const bytes = Buffer.isBuffer(response.Body) || response.Body instanceof Uint8Array
+    ? Buffer.from(response.Body) : Buffer.from(await response.Body.transformToByteArray());
+  if (bytes.length === 0) throw new TerminalInputError('INVALID_ANALYSIS', 'Capture JPEG is empty');
+  return bytes;
+}
+
 export interface SaveFinalJpegInput {
   bucket: string;
   photoId: string;
@@ -252,14 +265,15 @@ export interface SaveFinalJpegInput {
 /**
  * Validates inputs and uploads the final encoded JPEG to `final/{photoId}.jpg`
  * with `ContentType: image/jpeg`, `CacheControl`, and `Metadata: { verdict }`.
- * Deterministic key naming guarantees retries overwrite the same S3 object.
+ * Create-only writes prevent late workers from replacing an already written result.
+ * Recovery after 412 verifies existing session metadata through HEAD (requires final/* GetObject).
  */
 export async function saveFinalJpegToS3({
   bucket,
   photoId,
   jpegBuffer,
   verdict,
-}: SaveFinalJpegInput): Promise<string> {
+}: SaveFinalJpegInput, injectedClient?: S3SendClient): Promise<string> {
   if (typeof bucket !== 'string' || bucket.trim().length === 0) {
     throw new ProcessingError(
       'INTERNAL',
@@ -292,24 +306,31 @@ export async function saveFinalJpegToS3({
     );
   }
 
-  const client = getS3Client();
+  const client = injectedClient ?? getS3Client();
   const key = buildFinalPhotoKey(photoId);
 
   const command = new PutObjectCommand({
     Bucket: bucket,
     Key: key,
     Body: jpegBuffer,
+    IfNoneMatch: '*',
     ContentType: 'image/jpeg',
     CacheControl: FINAL_CACHE_CONTROL,
-    Metadata: {
-      verdict,
-    },
+    Metadata: { verdict, photoid: photoId, schemaversion: '2' },
   });
 
   try {
     await client.send(command);
     return key;
   } catch (error: unknown) {
+    const failure = error as { name?: string; $metadata?: { httpStatusCode?: number } };
+    if (failure?.name === 'PreconditionFailed' || failure?.$metadata?.httpStatusCode === 412) {
+      const existing = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+      if (existing.Metadata?.photoid === photoId && existing.Metadata?.schemaversion === '2'
+        && existing.Metadata?.verdict === verdict && existing.ContentType === 'image/jpeg'
+        && existing.CacheControl === FINAL_CACHE_CONTROL && existing.ContentLength > 0) return key;
+      throw new ProcessingError('INTERNAL', 'Existing final object does not match this session', 's3-upload');
+    }
     const detail = error instanceof Error ? error.message : String(error);
     throw new ProcessingError(
       'INTERNAL',

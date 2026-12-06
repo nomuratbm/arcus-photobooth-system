@@ -7,7 +7,7 @@ import {
   GetCommand,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
-import { validatePhotoId } from "./photo-id.js";
+import { buildFinalPhotoKey, validatePhotoId } from "./photo-id.js";
 import {
   isErrorCode,
   isPhotoStatus,
@@ -231,9 +231,36 @@ export async function setStatus(
       throw new RangeError("status must be processing, done, or error");
   }
 
-  const { conditionExpression, previousValues } = buildCondition(
+  let { conditionExpression, previousValues } = buildCondition(
     ALLOWED_PREVIOUS_STATUSES[targetStatus],
   );
+  expressionAttributeNames["#schema"] = "schemaVersion";
+  expressionAttributeValues[":v2"] = 2;
+  if (options.leaseToken !== undefined) {
+    if (typeof options.leaseToken !== "string" || !options.leaseToken.trim() || targetStatus === "processing") {
+      throw new RangeError("A lease token is only valid for fenced terminal writes");
+    }
+    conditionExpression = "attribute_exists(photoId) AND #schema = :v2 AND #ttl > :nowSec AND #status = :processing AND #leaseToken = :leaseToken AND #leaseExpiresAt > :nowSec";
+    previousValues = {};
+    Object.assign(expressionAttributeNames, {
+      "#leaseToken": "leaseToken", "#leaseExpiresAt": "leaseExpiresAt",
+    });
+    Object.assign(expressionAttributeValues, {
+      ":processing": "processing", ":leaseToken": options.leaseToken,
+    });
+    if (targetStatus === "done") {
+      if (options.finalKey !== buildFinalPhotoKey(photoId)) {
+        throw new RangeError("Fenced done requires the canonical finalKey");
+      }
+      expressionAttributeNames["#finalKey"] = "finalKey";
+      expressionAttributeValues[":finalKey"] = options.finalKey;
+      updateExpression = updateExpression.replace(" REMOVE", ", #finalKey = :finalKey REMOVE");
+      conditionExpression += " AND #verdict = :verdict";
+    }
+  } else {
+    // Legacy callers cannot claim or complete a schema-2 session without fencing.
+    conditionExpression += " AND (attribute_not_exists(#schema) OR #schema <> :v2)";
+  }
 
   const ddb = options.client ?? getDynamoDBDocumentClient();
 

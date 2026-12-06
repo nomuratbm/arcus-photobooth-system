@@ -1,5 +1,92 @@
 # Backend integration and handoff specification (v2)
 
+## Three-capture amendment and migration status
+
+The authoritative target is the three-capture amendment in [`shared/contracts.md`](../shared/contracts.md), with browser-safe DTOs in [`shared/contracts.ts`](../shared/contracts.ts). The user has authorized implementation and explicitly confirmed team sign-off on the amended contract. No application deployment or cloud configuration change is implied by this document.
+
+| Component | Current source / evidence | Required target |
+|---|---|---|
+| Public contract | Versioned DTOs and schema-2 storage types verified; legacy types retained; user confirmed team sign-off | Dependent repository migrations may proceed |
+| Shared helpers | Implemented immutable shot analyses, atomic receipt sets, 45-second fenced leases, strongly consistent reads, durable final keys, schema-aware serialization, latest-connection delivery and resume | Native artifact and live acceptance remain gated |
+| Presign | Sequential indices 1–3, canonical analysis hashes, atomic equal-mean verdict with shot 3, signed conditional PUT, TTL-bound URLs, 409 conflicts | Kiosk and three-capture E2E consumer migration remain incomplete |
+| Real processor entry point | Shared coordinator and Sharp-only session pipeline; no active inference, work writes, or counter | Visual/hardware acceptance and compatible deployed replacement required; legacy diagnostic modules retained |
+| Reusable compositor | Existing normalization, hats, frame and cache integrated with three ordered contain slots on one 1200×1600 canvas; create-only final writer | Linux arm64 native smoke and production visual approval remain outstanding |
+| Dev stub | Three-photo contact sheet, stored aggregate verdict, shared recovery, 300-second cache, production refusal and 0–5000 ms delay | Independently built Node 24 bundle; native Lambda ZIP acceptance remains blocked on Linux tooling |
+| Kiosk | Existing three-capture local-signing flow; detector not integrated | Analyze exact mirrored JPEGs, direct Lambda presign endpoint, signed headers, versioned results and resume |
+| Deployed dev | Node.js 24/arm64; TTL and `connectionId-index` already enabled; code parity not established | Adopt identities as-is before separately approved target updates |
+
+### Public and backend type boundaries
+
+- Browser callers import DTOs with `import type` from `shared/contracts.ts`, never the AWS-bearing `shared/lib/index.ts` barrel. Face geometry is re-exported from `shared/hat-math/types.ts`; analysis/status/verdict/error types are reused from `shared/lib/types.ts`.
+- `KioskMessage` requires `schemaVersion: 2`. `LegacyKioskMessage` retains the unversioned compatibility shape. `notifyKiosk` now validates and preserves schemaVersion on the wire, requires versioned messages for schema-2 sessions, and fetches the current connection immediately before delivery.
+- `PhotoSessionItem` is a transitional reader shape; `ThreeShotSessionItem` requires schemaVersion, eventId and the per-shot map and disallows top-level analysis. DynamoDB dependency/client types are backend-only.
+- Preserve the merged `setStatus`, `getSessionItem`, `notifyKiosk`, presign handler/validator, and stub dependency-injection APIs and result unions during their ordered migration. The presign service's existing API Gateway envelope named `PresignResponse` stays local; import the new public payload as `PresignPayload`.
+
+### Three-capture handoff
+
+1. Connect a lowercase UUID-v4 session with an optional event query parameter or the configured `DEFAULT_EVENT_ID`. New records initialize schema 2 and an empty shots map; reconnect preserves analysis, verdict, and status and renews the one-hour TTL without reviving expired records.
+2. Retain the 5/10-second choice and three back-to-back captures. Decode and detect each exact mirrored JPEG; use shared usable-face scoring for that capture. Live-smoothed preview ratios do not replace still analysis. Retain native raw aspect ratio and the original scene background.
+3. For each index 1, 2, 3, POST `{photoId,index,eventId,analysis,expiresIn?}` to `NEXT_PUBLIC_PRESIGN_URL`. Persist accepted canonical analysis/hash before signing `raw/{photoId}/{index}.jpg`. Earlier indices are required; identical retries are allowed while collecting; changed analysis is 409/`ANALYSIS_CONFLICT`; closed/missing/expired/out-of-sequence sessions are 409/`SESSION_UNAVAILABLE`.
+4. On shot 3, atomically store `(r1+r2+r3)/3` and `verdictFor(mean)`, weighting captures equally regardless of face counts. Presign responses 1–2 omit verdict; response 3 carries the final aggregate verdict.
+5. Upload preserved bytes with returned `Content-Type: image/jpeg` and `If-None-Match: *`. URL expiry defaults to 180 seconds, supports 60–300, and cannot exceed remaining session lifetime. A 412 is accepted only for the same client's retry of its same preserved capture; retakes after acceptance need a new session.
+6. S3 arrivals add unique receipt-set members while collection stays connected. All three receipts/analyses allow a 45-second fenced finalizer lease; Lambda timeout is 30 seconds. Transient failures throw for retry, expired leases are reclaimable, and stale workers cannot commit terminal state. Retain durable done even if notification fails.
+7. Compose ordered slots `(55,83,1090,408)`, `(55,516,1090,408)`, `(55,949,1090,408)` inside one opaque 1200×1600 canvas using contain, hats per capture, and a single final verdict overlay. Save `final/{photoId}.jpg` with JPEG content type, verdict/photoid/schemaversion metadata, `public, max-age=300`, and `If-None-Match: *`. A 412 triggers HEAD validation of identity/verdict/content metadata, never an overwrite. Missing or mismatched recovery metadata remains retryable and observable.
+8. Replay terminal results through `{action:'resume',photoId}` after socket open/reopen, only for the stored current connection. Done/error messages require `schemaVersion:2`; done includes key and verdict, error includes the existing four processor error codes. HTTP-only conflict codes are not processor errors.
+
+Validation retains the merged 32768-byte JSON limit, integer dimensions 1–16384, 1–20 faces, finite confidence 0–1, in-image five landmarks, noncoincident eyes, smile ratio 0–5, and bounded intersecting boxes. Add the 32-million-pixel cap and shared pose-usability checks without weakening existing bounds. Empty faces return 400/`NO_FACE`; entirely unusable or malformed analysis returns 400/`INVALID_ANALYSIS`.
+
+### Ordered migration and operational gates
+
+- Team sign-off is confirmed; shared coordination/resume, presign, real processor, and dev renderer repository migrations have passed their offline tests. The canonical contract specifies normalization/hash order, key/coordinate rules, errors, session fields, retention, and scoring. These checks do not clear upstream detector, native packaging, or live rollout gates.
+- The observed dev WebSocket `$default` route invokes **disconnect**. Client resume must not be enabled until the tested `$default` integration points to connect's resume branch. Do not send during the `$connect` handshake.
+- Update the E2E runner, fixtures, and client expectations together for three indexed uploads, omitted early verdicts, equal-mean final verdict, schema version, recovery, and 1200×1600 output. Existing single-photo E2E tests are not three-capture acceptance.
+- Build Node.js 24/arm64 artifacts with bundled SDK/shared code and matching locked Linux Sharp dependencies for both renderers, with the archive entry at `index.handler`. The historical Node 20/external-SDK packaging examples below are not approved release artifacts.
+- Keep as-is CloudFormation adoption separate from target updates; preserve endpoints, guest objects, effective legacy permissions, notifications, encryption, and runtime settings during import. TTL/GSI already exist in the observed dev deployment; do not recreate them. Production inventory remains unverified.
+- Target S3 CORS allows exact kiosk origin, PUT, Content-Type and If-None-Match. HTTP API CORS separately allows POST and Content-Type. CORS is browser policy, not authentication; no browser credentials or shared API secret.
+- Add seven-day `raw/` expiration only after reviewing existing raw/noncurrent-version impact. Cleanup is asynchronous; final/assets expiration is not added. Preserve private raw proxy and print listing/HEAD access under the actual approved kiosk identity.
+- Preserve final-only CloudFront OAC and use a maximum 300-second cache. Self-host pinned licensed YuNet assets with the kiosk. Calibration, real-device detection speed and visual alignment are gates, not claims of completion. Do not silently substitute Haar.
+- Adoption/deployment remain blocked on completed ownership/import inventory, host identity/origin, approved artifacts and change sets. Rollout pauses/drains uploads and async work before compatible backend/kiosk/trigger changes. Keep Bedrock rights while the deployed legacy handler still needs them.
+- Non-410 notification failures remain observable without demoting done. After bounded async retries (target two, maximum event age one hour), recovery requires approved replay of one explicit session before TTL expires, never bulk recreation of analysis.
+- Create-only final-write recovery requires `s3:GetObject` on `final/*` for both rendering processors because HEAD uses GetObject. The user approved this extension to the plan's original processor IAM matrix for the target policy design. No IAM policy or cloud configuration has been changed; applying the grant still requires the inventory and deployment gates.
+
+### Local repository verification
+
+These are offline service and composition checks, not native Linux, browser, calibration, or deployed-system acceptance:
+
+| Check | Result |
+|---|---|
+| `shared/lib` typecheck, tests, build | Passed; 109 tests, including real conditional-expression tests against local in-memory Dynalite |
+| `services/presign` typecheck, tests, build | Passed; 69 tests; 16 retained runner tests still describe the historical single-photo harness |
+| `services/process-photo` typecheck, tests, build | Passed; 107 tests, including three-panel rendering, hats/frame order and recoverable final writes; legacy module tests retained |
+| `services/process-photo-stub` typecheck, tests, build | Passed; 38 tests, including real three-photo JPEGs, stored verdict, production refusal, concurrency and crash recovery |
+| `shared/scoring` / `shared/hat-math` typecheck and tests | Passed; 49 / 30 tests; geometry/scoring thresholds unchanged |
+| WebSocket connect / disconnect tests and bundles | Passed; 31 / 13 tests; no route deployment implied |
+| Renderer production-dependency audit | Zero reported vulnerabilities after exact Sharp 0.35.6 upgrade; test-tooling advisories remain |
+| Artifact script syntax, source/lock validation and rejection gates | Passed locally; rejects x64, unknown services, unpinned images and unavailable Docker before installation/build |
+| Five service bundle imports and dependency graphs | Passed on the local Node 24 host; only Node built-ins/Sharp remain external, with no contributed legacy Bedrock/strip compositor modules |
+| Artifact manifest JSON Schema | Draft 2020-12 compilation passed with AJV CLI 5.0.0; no generated manifest or artifact hashes validated yet |
+| Linux arm64 artifacts and native smoke | Not completed: Docker is unavailable; no release ZIP/hash acceptance claimed |
+| Browser bundle of `shared/contracts.ts` | Zero runtime code/dependencies |
+| Compiled library and public-contract imports | Passed |
+| Technical document provenance | Copy differs only by the 28-line amendment prefix; original untouched |
+| Development/production inventory JSON Schema validation | Passed; statuses remain partial/unavailable, not deployment-ready |
+
+The shared build emits ESM under `shared/lib/dist/lib/`, with public contracts at `shared/lib/dist/contracts.js` and referenced geometry declarations under `dist/hat-math/`. Its widened root contains the type-only imports, and `noEmitOnError` prevents generated output leaking beside sources on a failed build. All five service bundles target Node 24 and include SDK/shared code; only Sharp and Node built-ins remain runtime dependencies. The stub's print-metadata compatibility test resolves `server-only` from the actual kiosk importer and still requires kiosk dependencies installed.
+
+The patched Sharp release uses named type exports; the renderer and retained diagnostic type annotations were updated without changing geometry. Image-heavy legacy pipeline tests use a 15-second local assertion timeout after measured 5-second overruns; this does not change the 30-second target Lambda timeout or 45-second lease. The historical runner's early-result mock now uses its socket's session ID instead of a previous request's mutable ID. The generated hat-math comparison normalizes only CRLF/LF so Windows checkout formatting cannot conceal or falsely report source drift.
+
+### Local artifact authoring interface
+
+`infra/scripts/build-artifacts.sh` and `infra/artifact-manifest.schema.json` exist; the real processor's package script delegates to this workflow. Use `bash infra/scripts/build-artifacts.sh --validate` for non-mutating source/lock checks. Build mode requires Docker, Python, Node 24, and an explicitly selected local image reference in the form `public.ecr.aws/lambda/nodejs@sha256:<verified-digest>` supplied through `--image` or `LAMBDA_BUILD_IMAGE`; no digest is guessed and no implicit image pull occurs. `--service process-photo-stub` selects the independent stub artifact. Only the approved arm64 target is enabled.
+
+The authored workflow installs each package from its lockfile, runs offline prerequisites, bundles each handler, checks runtime imports, installs lock-matched Linux glibc/arm64 Sharp, and packages only Sharp's resolved native closure alongside `index.mjs`. A network-isolated, read-only Lambda-image container must import every selected handler and compose a JPEG before a ZIP/manifest is accepted. Artifacts are retained in unique ignored `infra/.build/artifacts/run-*` directories with SHA-256, commit, runtime, architecture and smoke-image evidence. ZIP entries have fixed timestamps and sorted paths; bit-identical archives also require the same Python/zlib toolchain. `--allow-dirty` permits local verification only and marks every artifact `sourceDirty`; such artifacts must not be deployed or promoted. The full packaging path has not run in this environment and remains an acceptance blocker, not a completed release.
+
+Contract acceptance: the user explicitly confirmed the required team sign-off on behalf of the relevant owners. Dependent repository migrations may proceed. Deployment and unfinished upstream prerequisites remain subject to the additional gates above.
+
+## Retained merged single-photo baseline (historical)
+
+Sections 1–10 below document the pre-amendment merged service behavior and former handoffs. Their single-photo requests, unversioned messages, one-day cache, copy-only stub, broad example IAM ARNs, and deployment commands are historical, not target instructions or evidence of the deployed release. The amendment above and `shared/contracts.md` govern new implementation.
+
 ## 1. Scope and owned deliverables
 
 This document specifies the v2 backend deliverables owned by Justine in `arcus-photobooth-system` (X-Mas Edition) and the handoffs to Ryan (infrastructure), Ethan (kiosk), Lawrence (`services/process-photo` and `shared/scoring`), and Tom (`/print` and assets). Justine owns the shared DynamoDB and WebSocket state library (`shared/lib`), WebSocket lifecycle handlers (`services/ws-connect`, `services/ws-disconnect`), upload presigning and analysis validation (`services/presign`), the development S3 processor stub (`services/process-photo-stub`), and the end-to-end integration test runner.
@@ -9,7 +96,7 @@ This document specifies the v2 backend deliverables owned by Justine in `arcus-p
 Shared backend library (`shared/lib`):
 
 - `shared/lib/index.ts`: Barrel exports for shared types, photo ID helpers, DynamoDB status transitions, and WebSocket notifications.
-- `shared/lib/types.ts`: Canonical v2 TypeScript types and runtime guards (`PhotoStatus`, `Verdict`, `ErrorCode`, `Face`, `FaceAnalysis`, `PhotoSessionItem`, `KioskMessage`, and helper option and result types).
+- `shared/lib/types.ts`: Merged TypeScript types and runtime guards. The amendment now re-exports canonical Face geometry and public DTOs, adds the schema-2 storage shape, and names the unversioned message `LegacyKioskMessage`; runtime consumers remain unmigrated.
 - `shared/lib/photo-id.ts`: Lowercase UUID v4 validator (`validatePhotoId`), raw key parser (`parseRawPhotoKey`), and S3 key builders (`buildRawPhotoKey`, `buildFinalPhotoKey`).
 - `shared/lib/set-status.ts`: Atomic DynamoDB state transitions (`setStatus`), strongly consistent session lookup (`getSessionItem` with `ConsistentRead: true`), and shared DynamoDB client and error helpers.
 - `shared/lib/notify-kiosk.ts`: Live `connectionId` lookup and API Gateway WebSocket notification sender (`notifyKiosk`) with `GoneException` (HTTP 410) no-op handling and endpoint normalization (`normalizeWsEndpoint`).
@@ -274,7 +361,7 @@ HTTP status mapping:
 
 ### WebSocket processing notifications
 
-Both `process-photo-stub` and the v2 `process-photo` handler notify the kiosk through `notifyKiosk` in `shared/lib`.
+The merged single-photo `process-photo-stub` notifies through `notifyKiosk` in `shared/lib`. The active real `process-photo` handler has not been migrated to that helper.
 
 Success notification:
 

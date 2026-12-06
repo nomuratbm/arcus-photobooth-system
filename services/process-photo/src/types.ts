@@ -1,4 +1,7 @@
 import type { ComposeAssets, Verdict } from './compose/index.js';
+import type { Face, FaceBox, Point } from '../../../shared/contracts.js';
+export type { Face, FaceBox, Point } from '../../../shared/contracts.js';
+export type { SessionShot, SessionPipelineInput, SessionPipelineResult } from './session-pipeline.js';
 
 export type PhotoStatus = 'connected' | 'processing' | 'done' | 'error';
 
@@ -57,39 +60,9 @@ export interface PipelineResult {
 
 export type PipelineRunner = (input: PipelineInput) => Promise<PipelineResult>;
 
-/** 2D pixel coordinate with origin (0, 0) at top-left (+x right, +y down). */
-export interface Point {
-  x: number;
-  y: number;
-}
-
-/** Alias matching scoring contract naming. */
+/** Compatibility aliases for the canonical five-landmark geometry. */
 export type Point2D = Point;
-
-/** Axis-aligned face bounding box in pixel coordinates. */
-export interface FaceBox {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** Alias matching scoring contract naming. */
 export type BoundingBox = FaceBox;
-
-/**
- * Detected face in pixel coordinates of the image it was analyzed on.
- * Left/right refer to left/right as seen in the image (viewer perspective).
- */
-export interface Face {
-  box: FaceBox;
-  confidence: number;
-  leftEye: Point;
-  rightEye: Point;
-  nose: Point;
-  mouthLeft: Point;
-  mouthRight: Point;
-}
 
 /** Face detection and smile scoring payload stored in DynamoDB for v2 processing. */
 export interface FaceAnalysis {
@@ -128,6 +101,13 @@ export type WebSocketErrorMessage = {
 
 export type WebSocketMessage = WebSocketDoneMessage | WebSocketErrorMessage;
 
+export interface ProcessorConfig {
+  bucketName: string;
+  tableName: string;
+  wsEndpoint: string;
+}
+
+/** Legacy diagnostic configuration, not required by the schema-2 handler. */
 export interface ServiceConfig {
   bucketName: string;
   tableName: string;

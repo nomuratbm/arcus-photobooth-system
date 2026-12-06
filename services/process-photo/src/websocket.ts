@@ -4,6 +4,12 @@ import {
   GoneException,
 } from '@aws-sdk/client-apigatewaymanagementapi';
 import type { WebSocketMessage } from './types.js';
+import { notifyKiosk, type NotifyKioskOptions, type NotifyKioskResult } from '../../../shared/lib/index.js';
+
+/** Fetches the current connection and serializes the durable schema-2 result. */
+export function notifySessionResult(options: NotifyKioskOptions): Promise<NotifyKioskResult> {
+  return notifyKiosk(options);
+}
 
 let wsClientInstance: ApiGatewayManagementApiClient | null = null;
 let currentEndpoint: string | null = null;

@@ -227,6 +227,26 @@ describe("ws-disconnect", () => {
     assert.equal(result.statusCode, 500);
   });
 
+  it("preserves schema-2 shots, receipts, lease and durable result on disconnect", async () => {
+    const item = {
+      photoId: VALID_UUID, connectionId: "current", schemaVersion: 2, eventId: "default",
+      status: "done", ttl: 1800000000, shots: { "1": { analysisHash: "accepted" } },
+      receivedShots: new Set(["1", "2", "3"]), smileRatio: 0.8, verdict: "nice",
+      leaseToken: "worker", finalKey: `final/${VALID_UUID}.jpg`,
+    };
+    const { connectionId: _, ...expected } = structuredClone(item);
+    const ddbClient = { async send(command) {
+      if (command.input.IndexName) return { Items: [{ photoId: VALID_UUID }] };
+      assert.equal(command.input.UpdateExpression, "REMOVE connectionId");
+      assert.equal(command.input.ConditionExpression, "attribute_exists(photoId) AND connectionId = :cid");
+      assert.equal(command.input.ExpressionAttributeValues[":cid"], item.connectionId);
+      delete item.connectionId;
+      return {};
+    } };
+    assert.equal((await handler(makeEvent("current"), {}, { ddbClient, sleepFn: async () => {} })).statusCode, 200);
+    assert.deepEqual(item, expected);
+  });
+
   it("preserves photo record status and data (only removes connectionId)", async () => {
     const ddb = makeDdbClient([{ photoId: VALID_UUID }]);
     await handler(

@@ -3,12 +3,14 @@ import {
   GoneException,
   PostToConnectionCommand,
 } from "@aws-sdk/client-apigatewaymanagementapi";
-import { validatePhotoId } from "./photo-id.js";
+import { buildFinalPhotoKey, validatePhotoId } from "./photo-id.js";
 import { getSessionItem } from "./set-status.js";
 import {
   isErrorCode,
   isVerdict,
   type KioskMessage,
+  type LegacyKioskMessage,
+  type PhotoSessionItem,
   type NotifyKioskOptions,
   type NotifyKioskResult,
 } from "./types.js";
@@ -62,12 +64,16 @@ export function resetWebSocketClient(): void {
   currentEndpoint = null;
 }
 
-function validateKioskMessage(message: unknown): KioskMessage {
+function validateKioskMessage(message: unknown): KioskMessage | LegacyKioskMessage {
   if (!message || typeof message !== "object") {
     throw new TypeError("message must be an object");
   }
 
   const candidate = message as Record<string, unknown>;
+  if (candidate.schemaVersion !== undefined && candidate.schemaVersion !== 2) {
+    throw new RangeError("Unsupported message schemaVersion");
+  }
+  const version = candidate.schemaVersion === 2 ? { schemaVersion: 2 as const } : {};
   if (candidate.status === "done") {
     if (
       typeof candidate.key !== "string" ||
@@ -79,6 +85,7 @@ function validateKioskMessage(message: unknown): KioskMessage {
       throw new RangeError('done message verdict must be "nice" or "naughty"');
     }
     return {
+      ...version,
       status: "done",
       key: candidate.key,
       verdict: candidate.verdict,
@@ -96,6 +103,7 @@ function validateKioskMessage(message: unknown): KioskMessage {
       throw new RangeError("error message text must be a non-empty string");
     }
     return {
+      ...version,
       status: "error",
       code: candidate.code,
       message: candidate.message,
@@ -103,6 +111,23 @@ function validateKioskMessage(message: unknown): KioskMessage {
   }
 
   throw new RangeError('message status must be "done" or "error"');
+}
+
+export function terminalSessionMessage(session: PhotoSessionItem): KioskMessage | null {
+  if (session.schemaVersion !== 2) return null;
+  if (session.status === "done") {
+    if (session.finalKey !== buildFinalPhotoKey(session.photoId) || !isVerdict(session.verdict)) {
+      throw new Error("Invalid durable done result");
+    }
+    return { schemaVersion: 2, status: "done", key: session.finalKey, verdict: session.verdict };
+  }
+  if (session.status === "error") {
+    if (!isErrorCode(session.errorCode) || !session.error?.trim()) {
+      throw new Error("Invalid durable error result");
+    }
+    return { schemaVersion: 2, status: "error", code: session.errorCode, message: session.error };
+  }
+  return null;
 }
 
 function isGoneError(err: unknown): boolean {
@@ -154,8 +179,17 @@ export async function notifyKiosk(
       ? session.connectionId.trim()
       : "";
 
-  if (!connectionId) {
+  if (!connectionId || (options.expectedConnectionId !== undefined && options.expectedConnectionId !== connectionId)) {
     return { delivered: false, reason: "no_connection" };
+  }
+  if (session?.schemaVersion === 2) {
+    if (!Number.isFinite(session.ttl) || session.ttl <= Math.floor((options.nowMs ?? Date.now()) / 1000)) {
+      return { delivered: false, reason: "no_connection" };
+    }
+    const durable = terminalSessionMessage(session);
+    if (!("schemaVersion" in payload) || JSON.stringify(payload) !== JSON.stringify(durable)) {
+      throw new RangeError("Schema-2 notifications must match the durable versioned result");
+    }
   }
 
   const wsClient = options.wsClient ?? getWebSocketClient(normalizedEndpoint);

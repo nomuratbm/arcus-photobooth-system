@@ -1,20 +1,23 @@
-import { UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import {
-  buildRawPhotoKey,
+  buildRawShotKey,
+  validateEventId,
   validatePhotoId,
 } from "../../../shared/lib/photo-id.js";
 import {
   getDynamoDBDocumentClient,
-  isConditionalCheckFailedError,
+  getSessionItem,
 } from "../../../shared/lib/set-status.js";
 import type {
   DdbSendClient,
-  ErrorCode,
+  PresignErrorCode,
+  PresignResponse as PresignPayload,
+  ShotKey,
   Verdict,
 } from "../../../shared/lib/types.js";
 import { validateAnalysis } from "./validate-analysis.js";
+import { acceptShotAnalysis, AnalysisAcceptanceError, canonicalAnalysisHash } from "../../../shared/lib/session-store.js";
 
 export const MAX_BODY_BYTES = 32768;
 export const DEFAULT_EXPIRES_IN = 180;
@@ -23,7 +26,7 @@ export const MAX_EXPIRES_IN = 300;
 
 const BASE64_RE =
   /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
-const ALLOWED_BODY_FIELDS = new Set(["photoId", "analysis", "expiresIn"]);
+const ALLOWED_BODY_FIELDS = new Set(["photoId", "index", "eventId", "analysis", "expiresIn"]);
 
 export interface PresignEvent {
   httpMethod?: string;
@@ -49,6 +52,7 @@ export type PresignSigner = (
   options: {
     expiresIn: number;
     signableHeaders: Set<string>;
+    signingDate?: Date;
   },
 ) => Promise<string>;
 
@@ -93,7 +97,7 @@ function getCorsHeaders(origin: string | null): Record<string, string> {
 
 function response(
   statusCode: number,
-  body: Record<string, unknown> | string,
+  body: Record<string, unknown> | PresignPayload | string,
   extraHeaders: Record<string, string> = {},
 ): PresignResponse {
   return {
@@ -109,11 +113,18 @@ function response(
 
 function errorResponse(
   statusCode: number,
-  code: ErrorCode,
+  code: PresignErrorCode,
   message: string,
   extraHeaders: Record<string, string> = {},
 ): PresignResponse {
   return response(statusCode, { code, message }, extraHeaders);
+}
+
+function serverError(
+  cause: "configuration" | "ddb_update" | "signing", message: string, cors: Record<string, string>,
+): PresignResponse {
+  console.error(JSON.stringify({ event: "server_error", cause }));
+  return errorResponse(500, "INTERNAL", message, cors);
 }
 
 function getMethod(event: PresignEvent | null | undefined): string | null {
@@ -187,14 +198,13 @@ export async function handler(
   _context?: unknown,
   deps: PresignDeps = {},
 ): Promise<PresignResponse> {
+  const origin = getHeader(event, "origin");
+  const cors = getCorsHeaders(origin);
   const bucketName = process.env.BUCKET_NAME?.trim();
   const tableName = process.env.TABLE_NAME?.trim();
   if (!bucketName || !tableName) {
-    return errorResponse(500, "INTERNAL", "Server configuration error");
+    return serverError("configuration", "Server configuration error", cors);
   }
-
-  const origin = getHeader(event, "origin");
-  const cors = getCorsHeaders(origin);
   const method = getMethod(event);
 
   if (method === "OPTIONS") {
@@ -247,6 +257,13 @@ export async function handler(
     return errorResponse(400, "INVALID_ANALYSIS", "Invalid photoId", cors);
   }
 
+  const index = body.index;
+  if (index !== 1 && index !== 2 && index !== 3) {
+    return errorResponse(400, "INVALID_ANALYSIS", "index must be 1, 2, or 3", cors);
+  }
+  const eventId = validateEventId(body.eventId);
+  if (!eventId) return errorResponse(400, "INVALID_ANALYSIS", "Invalid eventId", cors);
+
   let expiresIn = DEFAULT_EXPIRES_IN;
   if (body.expiresIn !== undefined) {
     if (
@@ -274,95 +291,73 @@ export async function handler(
   }
 
   const nowMs = deps.nowMs ?? Date.now();
-  const nowSec = Math.floor(nowMs / 1000);
   const ddb = deps.ddbClient ?? getDynamoDBDocumentClient();
-
-  try {
-    await ddb.send(
-      new UpdateCommand({
-        TableName: tableName,
-        Key: { photoId },
-        ConditionExpression:
-          "attribute_exists(photoId) AND #ttl >= :nowSec AND #status = :connected",
-        UpdateExpression:
-          "SET #analysis = :analysis, #verdict = :verdict, #updatedAt = :updatedAt",
-        ExpressionAttributeNames: {
-          "#ttl": "ttl",
-          "#status": "status",
-          "#analysis": "analysis",
-          "#verdict": "verdict",
-          "#updatedAt": "updatedAt",
-        },
-        ExpressionAttributeValues: {
-          ":nowSec": nowSec,
-          ":connected": "connected",
-          ":analysis": validated.analysis,
-          ":verdict": validated.verdict,
-          ":updatedAt": nowMs,
-        },
-      }),
-    );
-  } catch (err: unknown) {
-    if (isConditionalCheckFailedError(err)) {
-      return errorResponse(
-        400,
-        "INVALID_ANALYSIS",
-        "Photo session does not exist, has expired, or is no longer accepting uploads",
-        cors,
-      );
+  let verdict: Verdict | undefined;
+  let signingMs: number;
+  const expectedHash = canonicalAnalysisHash(validated.analysis);
+  async function currentUploadTtl(): Promise<number> {
+    const session = await getSessionItem(tableName!, photoId!, ddb);
+    if (session?.schemaVersion !== 2 || session.status !== "connected" || session.eventId !== eventId
+      || !Number.isFinite(session.ttl) || session.shots?.[String(index) as ShotKey]?.analysisHash !== expectedHash) {
+      throw new AnalysisAcceptanceError("SESSION_UNAVAILABLE");
     }
-    console.error(
-      JSON.stringify({
-        event: "ddb_update_failed",
-        error: err instanceof Error ? err.name : "UnknownError",
-      }),
-    );
-    return errorResponse(500, "INTERNAL", "Failed to save analysis", cors);
+    return session.ttl;
+  }
+  function persistenceFailure(error: unknown): PresignResponse {
+    if (error instanceof AnalysisAcceptanceError) {
+      return errorResponse(error.code === "INVALID_ANALYSIS" ? 400 : 409, error.code, error.message, cors);
+    }
+    return serverError("ddb_update", "Failed to save analysis", cors);
+  }
+  try {
+    const accepted = await acceptShotAnalysis({
+      tableName, photoId, index, eventId, analysis: validated.analysis, nowMs, client: ddb, verdictFn: deps.verdictFn,
+    });
+    verdict = accepted.verdict;
+    const ttl = await currentUploadTtl();
+    signingMs = deps.nowMs ?? Date.now();
+    const remaining = ttl - Math.floor(signingMs / 1000);
+    if (remaining < MIN_EXPIRES_IN) throw new AnalysisAcceptanceError("SESSION_UNAVAILABLE");
+    expiresIn = Math.min(expiresIn, remaining);
+  } catch (error) {
+    return persistenceFailure(error);
   }
 
-  const key = buildRawPhotoKey(photoId);
+  const key = buildRawShotKey(photoId, index);
   const client = getS3Client(deps.s3);
   const command = new PutObjectCommand({
     Bucket: bucketName,
     Key: key,
     ContentType: "image/jpeg",
+    IfNoneMatch: "*",
   });
 
   let uploadUrl: string;
   try {
     const signOptions = {
       expiresIn,
-      signableHeaders: new Set(["content-type", "host"]),
+      signableHeaders: new Set(["content-type", "host", "if-none-match"]),
+      signingDate: new Date(signingMs),
     };
     uploadUrl = deps.signer
       ? await deps.signer(client, command, signOptions)
       : await getSignedUrl(client, command, signOptions);
-  } catch (err: unknown) {
-    console.error(
-      JSON.stringify({
-        event: "signing_failed",
-        error: err instanceof Error ? err.name : "UnknownError",
-      }),
-    );
-    return errorResponse(
-      500,
-      "INTERNAL",
-      "Failed to generate upload URL",
-      cors,
-    );
+  } catch {
+    return serverError("signing", "Failed to generate upload URL", cors);
+  }
+  try {
+    const ttl = await currentUploadTtl();
+    const expiresAt = Math.floor(signingMs / 1000) + expiresIn;
+    if (ttl < expiresAt || expiresAt <= Math.floor((deps.nowMs ?? Date.now()) / 1000)) {
+      throw new AnalysisAcceptanceError("SESSION_UNAVAILABLE");
+    }
+  } catch (error) {
+    return persistenceFailure(error);
   }
 
-  return response(
-    200,
-    {
-      uploadUrl,
-      key,
-      verdict: validated.verdict,
-      expiresIn,
-      headers: {
-        "Content-Type": "image/jpeg",
-      },
-    },
-    cors,
-  );
+  const payload: PresignPayload = {
+    uploadUrl, key, expiresIn, ...(index === 3 ? { verdict: verdict! } : {}),
+    headers: { "Content-Type": "image/jpeg", "If-None-Match": "*" },
+  };
+  return response(200, payload, cors);
 }

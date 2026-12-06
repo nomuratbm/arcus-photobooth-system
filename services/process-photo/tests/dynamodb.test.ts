@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   getSessionRecord,
+  getProcessorSessionStore,
   updatePhotoStatus,
   resetDynamoDBClient,
 } from '../src/dynamodb.js';
@@ -46,6 +47,20 @@ describe('DynamoDB Operations', () => {
         Key: { photoId: 'photo-123' },
       })
     );
+  });
+
+  it('binds the active processor to strong reads and conditional receipt sets', async () => {
+    const id = 'a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d';
+    const send = vi.fn().mockResolvedValue({});
+    const store = getProcessorSessionStore('my-table', { send });
+    await store.get(id);
+    expect(send.mock.calls[0][0].input).toMatchObject({ TableName: 'my-table', ConsistentRead: true });
+    await store.recordReceipt(id, 1, 1700000000000);
+    expect(send.mock.calls[1][0].input).toMatchObject({
+      UpdateExpression: 'SET #updatedAt = :updatedAt ADD #received :receipt',
+      ExpressionAttributeValues: expect.objectContaining({ ':receipt': new Set(['1']), ':v2': 2 }),
+    });
+    expect(send.mock.calls[1][0].input.ConditionExpression).toContain('attribute_exists(photoId)');
   });
 
   it('returns null when record does not exist', async () => {
