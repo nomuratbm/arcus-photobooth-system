@@ -66,17 +66,21 @@ export function createFaceDetector(worker: Worker) {
 
   worker.addEventListener("message", receive);
 
-  function detectFaces(frame: ImageData): Promise<Face[]> {
+  // The detector owns a submitted ImageBitmap. ImageData remains usable by the caller.
+  function detectFaces(frame: ImageData | ImageBitmap): Promise<Face[]> {
     return new Promise((resolve, reject) => {
+      const bitmap = frame instanceof ImageBitmap ? frame : undefined;
       if (disposed) {
+        bitmap?.close();
         reject(new Error("Face detector is closed"));
         return;
       }
       const id = nextId++;
       pending.set(id, { width: frame.width, height: frame.height, resolve, reject });
       try {
-        worker.postMessage({ kind: "detect", id, frame });
+        worker.postMessage({ kind: "detect", id, frame }, bitmap ? [bitmap] : []);
       } catch (error) {
+        bitmap?.close();
         pending.delete(id);
         reject(error);
       }

@@ -3,8 +3,23 @@ const assets = [
   { name: "face_detection_yunet_2023mar.onnx", bytes: 232589 },
 ];
 const detectionMaxEdge = 640;
+const benchmarkEdge = Number(new URL(self.location.href).searchParams.get("edge"));
+const liveDetectionMaxEdge = [256, 320, 384].includes(benchmarkEdge) ? benchmarkEdge : 320;
 const confidenceThreshold = 0.85;
 const nmsThreshold = 0.3;
+let bitmapContext;
+
+function readBitmap(bitmap, width, height) {
+  bitmapContext ??= new OffscreenCanvas(width, height).getContext("2d", {
+    alpha: false,
+    willReadFrequently: true,
+  });
+  if (!bitmapContext) throw new Error("Unable to read camera frame");
+  if (bitmapContext.canvas.width !== width) bitmapContext.canvas.width = width;
+  if (bitmapContext.canvas.height !== height) bitmapContext.canvas.height = height;
+  bitmapContext.drawImage(bitmap, 0, 0, width, height);
+  return bitmapContext.getImageData(0, 0, width, height);
+}
 
 async function loadAssets() {
   const total = assets.reduce((sum, asset) => sum + asset.bytes, 0);
@@ -65,17 +80,20 @@ async function loadAssets() {
 }
 
 function detect({ cv, detector }, frame) {
-  const scale = Math.min(1, detectionMaxEdge / Math.max(frame.width, frame.height));
+  const isBitmap = frame instanceof ImageBitmap;
+  const maxEdge = isBitmap ? liveDetectionMaxEdge : detectionMaxEdge;
+  const scale = Math.min(1, maxEdge / Math.max(frame.width, frame.height));
   const width = Math.max(1, Math.round(frame.width * scale));
   const height = Math.max(1, Math.round(frame.height * scale));
   const size = new cv.Size(width, height);
   const mats = [];
 
   try {
-    const rgba = cv.matFromImageData(frame);
+    const pixels = isBitmap ? readBitmap(frame, width, height) : frame;
+    const rgba = cv.matFromImageData(pixels);
     mats.push(rgba);
     let input = rgba;
-    if (width !== frame.width || height !== frame.height) {
+    if (width !== pixels.width || height !== pixels.height) {
       input = new cv.Mat();
       mats.push(input);
       cv.resize(rgba, input, size, 0, 0, cv.INTER_AREA);
@@ -109,5 +127,7 @@ self.onmessage = async ({ data }) => {
     self.postMessage({ kind: "faces", id, ...result }, [result.rows.buffer]);
   } catch {
     self.postMessage({ kind: "detection-error", id });
+  } finally {
+    if (frame instanceof ImageBitmap) frame.close();
   }
 };

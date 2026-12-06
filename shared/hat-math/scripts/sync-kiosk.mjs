@@ -16,7 +16,8 @@ const BANNER = [
 
 export function renderSyncedContent(filename) {
   const raw = readFileSync(resolve(HAT_MATH_DIR, filename), 'utf8');
-  return `${BANNER}${raw}`;
+  const kioskSource = raw.replace(/(from ['"]\.\/[^'"]+)\.js(['"])/g, '$1$2');
+  return `${BANNER}${kioskSource}`;
 }
 
 export function syncKioskHatMath() {

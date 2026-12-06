@@ -7,14 +7,14 @@ import {
   type Face,
   type HatConfig,
   type HatTransform,
-} from "./hat-math/index.js";
+} from "./hat-math/index";
 import {
   computeDisplayMapping,
   mapHatTransformToDisplay,
   prepareFaceForDisplay,
   type ObjectFitMode,
-} from "./display-transform.js";
-import { drawSingleHat } from "./draw-hats.js";
+} from "./display-transform";
+import { drawSingleHat } from "./draw-hats";
 
 export const DEFAULT_HAT_SRC = "/hats/santa.png";
 
