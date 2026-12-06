@@ -10,6 +10,9 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
+    "paths": {
+      "@aws-sdk/client-s3": ["./node_modules/@aws-sdk/client-s3"]
+    },
     "types": ["node"]
   },
   "include": ["src/**/*", "tests/**/*"],

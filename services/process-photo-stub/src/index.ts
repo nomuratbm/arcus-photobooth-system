@@ -11,19 +11,18 @@ import {
   type DdbSendClient,
   type FaceAnalysis,
   type PhotoSessionItem,
+  type S3SendClient,
   type Verdict,
   type WsSendClient,
 } from "../../../shared/lib/index.js";
+
+export type { S3SendClient };
 
 export const FINAL_CACHE_CONTROL = "public, max-age=86400";
 export const DEFAULT_STUB_DELAY_MS = 2000;
 
 const INVALID_ANALYSIS_MESSAGE = "Missing stored analysis or verdict for photo";
 const DEFAULT_INTERNAL_ERROR_MESSAGE = "Internal photo processing failure";
-
-export interface S3SendClient {
-  send(command: any): Promise<any>;
-}
 
 export interface StubHandlerDeps {
   s3Client?: S3SendClient;
@@ -51,7 +50,9 @@ function defaultSleep(ms: number): Promise<void> {
   });
 }
 
-function requireEnv(name: "TABLE_NAME" | "WS_ENDPOINT"): string {
+function requireEnv(
+  name: "BUCKET_NAME" | "TABLE_NAME" | "WS_ENDPOINT",
+): string {
   const value = process.env[name]?.trim();
   if (!value) {
     throw new Error(`Missing required environment variable: ${name}`);
@@ -89,20 +90,46 @@ function buildCopySource(bucket: string, key: string): string {
   return `${encodeURIComponent(bucket)}/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function isPositiveFiniteInteger(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    Number.isInteger(value) &&
+    value > 0
+  );
+}
+
 function hasValidStoredAnalysis(
   session: PhotoSessionItem | null,
 ): session is PhotoSessionItem & { analysis: FaceAnalysis; verdict: Verdict } {
-  if (!session) {
+  if (!session || !isVerdict(session.verdict)) {
+    return false;
+  }
+  const analysis: unknown = session.analysis;
+  if (!isPlainObject(analysis)) {
     return false;
   }
   if (
-    typeof session.analysis !== "object" ||
-    session.analysis === null ||
-    Array.isArray(session.analysis)
+    !isPositiveFiniteInteger(analysis.width) ||
+    !isPositiveFiniteInteger(analysis.height)
   ) {
     return false;
   }
-  return isVerdict(session.verdict);
+  if (
+    typeof analysis.smileRatio !== "number" ||
+    !Number.isFinite(analysis.smileRatio)
+  ) {
+    return false;
+  }
+  return Array.isArray(analysis.faces) && analysis.faces.length > 0;
 }
 
 function getErrorMessage(err: unknown): string {
@@ -124,6 +151,7 @@ export async function handler(
     return;
   }
 
+  const expectedBucket = requireEnv("BUCKET_NAME");
   const tableName = requireEnv("TABLE_NAME");
   const wsEndpoint = normalizeWsEndpoint(requireEnv("WS_ENDPOINT"));
   const delayMs = parseStubDelayMs(process.env.STUB_DELAY_MS);
@@ -136,7 +164,7 @@ export async function handler(
   for (const record of event.Records) {
     const bucket = record?.s3?.bucket?.name;
     const rawKey = record?.s3?.object?.key;
-    if (!bucket || !rawKey) {
+    if (!bucket || !rawKey || bucket !== expectedBucket) {
       continue;
     }
 
@@ -159,38 +187,50 @@ export async function handler(
       continue;
     }
 
-    const session = await getSessionItem(tableName, photoId, ddbClient);
-    if (!hasValidStoredAnalysis(session)) {
-      const errorResult = await setStatus({
-        tableName,
-        photoId,
-        status: "error",
-        errorCode: "INVALID_ANALYSIS",
-        errorMessage: INVALID_ANALYSIS_MESSAGE,
-        client: ddbClient,
-        nowMs: resolveNowMs(deps.nowMs),
-      });
-      if (errorResult.updated) {
-        await notifyKiosk({
-          tableName,
-          wsEndpoint,
-          photoId,
-          message: {
-            status: "error",
-            code: "INVALID_ANALYSIS",
-            message: INVALID_ANALYSIS_MESSAGE,
-          },
-          ddbClient,
-          wsClient,
-        });
-      }
-      continue;
-    }
-
-    const { verdict } = session;
-    const finalKey = buildFinalPhotoKey(photoId);
+    let completedJob: { finalKey: string; verdict: Verdict } | null = null;
 
     try {
+      const session = await getSessionItem(tableName, photoId, ddbClient);
+      if (!hasValidStoredAnalysis(session)) {
+        const errorResult = await setStatus({
+          tableName,
+          photoId,
+          status: "error",
+          errorCode: "INVALID_ANALYSIS",
+          errorMessage: INVALID_ANALYSIS_MESSAGE,
+          client: ddbClient,
+          nowMs: resolveNowMs(deps.nowMs),
+        });
+        if (errorResult.updated) {
+          try {
+            await notifyKiosk({
+              tableName,
+              wsEndpoint,
+              photoId,
+              message: {
+                status: "error",
+                code: "INVALID_ANALYSIS",
+                message: INVALID_ANALYSIS_MESSAGE,
+              },
+              ddbClient,
+              wsClient,
+            });
+          } catch (notifyErr: unknown) {
+            console.warn(
+              JSON.stringify({
+                event: "invalid_analysis_notification_failed",
+                photoId,
+                error: getErrorMessage(notifyErr),
+              }),
+            );
+          }
+        }
+        continue;
+      }
+
+      const { verdict } = session;
+      const finalKey = buildFinalPhotoKey(photoId);
+
       await sleepFn(delayMs);
 
       await s3Client.send(
@@ -215,22 +255,11 @@ export async function handler(
       });
 
       if (doneResult.updated) {
-        await notifyKiosk({
-          tableName,
-          wsEndpoint,
-          photoId,
-          message: {
-            status: "done",
-            key: finalKey,
-            verdict,
-          },
-          ddbClient,
-          wsClient,
-        });
+        completedJob = { finalKey, verdict };
       }
     } catch (err: unknown) {
       const errorMessage = getErrorMessage(err);
-      let shouldNotifyError = true;
+      let shouldNotifyError = false;
 
       try {
         const errorResult = await setStatus({
@@ -244,7 +273,7 @@ export async function handler(
         });
         shouldNotifyError = errorResult.updated;
       } catch {
-        shouldNotifyError = true;
+        shouldNotifyError = false;
       }
 
       if (shouldNotifyError) {
@@ -265,6 +294,31 @@ export async function handler(
       }
 
       throw err;
+    }
+
+    if (completedJob) {
+      try {
+        await notifyKiosk({
+          tableName,
+          wsEndpoint,
+          photoId,
+          message: {
+            status: "done",
+            key: completedJob.finalKey,
+            verdict: completedJob.verdict,
+          },
+          ddbClient,
+          wsClient,
+        });
+      } catch (notifyErr: unknown) {
+        console.warn(
+          JSON.stringify({
+            event: "done_notification_failed",
+            photoId,
+            error: getErrorMessage(notifyErr),
+          }),
+        );
+      }
     }
   }
 }
