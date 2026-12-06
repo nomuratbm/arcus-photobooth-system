@@ -88,13 +88,6 @@ export function parseRawPhotoKey(key: string): ParsedRawPhotoKey | null {
 }
 
 /**
- * Builds the intermediate cutout key for one shot of a session.
- */
-export function buildCutoutKey(sessionId: string, index: number): string {
-  return `work/${sessionId}/${index}.png`;
-}
-
-/**
  * Builds the deterministic final destination S3 key `final/{photoId}.jpg`.
  */
 export function buildFinalPhotoKey(photoId: string): string {
@@ -215,31 +208,6 @@ export async function readRawPhotoFromS3(
 ): Promise<Buffer> {
   const key = buildRawPhotoKey(photoId);
   return readPhotoFromS3(bucket, key);
-}
-
-/**
- * Uploads a transparent background-removed cutout for one shot to work/.
- * These are intermediates consumed by the finalize step; they never trigger
- * the Lambda because the S3 notification filter only matches raw/.
- */
-export async function writeCutoutToS3(
-  bucket: string,
-  sessionId: string,
-  index: number,
-  imageBuffer: Buffer
-): Promise<string> {
-  const client = getS3Client();
-  const key = buildCutoutKey(sessionId, index);
-
-  const command = new PutObjectCommand({
-    Bucket: bucket,
-    Key: key,
-    Body: imageBuffer,
-    ContentType: 'image/png',
-  });
-
-  await client.send(command);
-  return key;
 }
 
 /** Strict indexed reader shared by the real and development processors. */

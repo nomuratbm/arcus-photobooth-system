@@ -3,7 +3,6 @@ import sharp from 'sharp';
 import type { S3Event } from 'aws-lambda';
 import { handler } from '../src/index.js';
 import * as s3Module from '../src/s3.js';
-import * as bedrockModule from '../src/bedrock.js';
 import * as dynamodbModule from '../src/dynamodb.js';
 import * as websocketModule from '../src/websocket.js';
 import * as pipeline from '../src/session-pipeline.js';
@@ -11,9 +10,8 @@ import { LeaseLostError, TerminalInputError, type SessionStore, type ThreeShotSe
 
 vi.mock('../src/s3.js', async () => ({
   ...await vi.importActual<any>('../src/s3.js'),
-  readSessionRawPhoto: vi.fn(), saveFinalJpegToS3: vi.fn(), writeCutoutToS3: vi.fn(),
+  readSessionRawPhoto: vi.fn(), saveFinalJpegToS3: vi.fn(),
 }));
-vi.mock('../src/bedrock.js', () => ({ removeBackgroundWithBedrock: vi.fn() }));
 vi.mock('../src/dynamodb.js', () => ({
   getProcessorSessionStore: vi.fn(), incrementShotCount: vi.fn(), updatePhotoStatus: vi.fn(),
 }));
@@ -129,8 +127,9 @@ describe('Sharp-only schema-2 handler', () => {
     }));
     await handler(shotEvent(3));
     expect(pipeline.processSessionPipeline).toHaveBeenCalledTimes(1);
-    expect(bedrockModule.removeBackgroundWithBedrock).not.toHaveBeenCalled();
-    expect(s3Module.writeCutoutToS3).not.toHaveBeenCalled();
+    // No "background was not removed" assertion is needed here any more: the Bedrock
+    // client and the work/ cutout writer have been deleted, so the guest's real
+    // background is preserved by construction rather than by a runtime check.
     expect(dynamodbModule.incrementShotCount).not.toHaveBeenCalled();
     expect(dynamodbModule.updatePhotoStatus).not.toHaveBeenCalled();
   });
@@ -189,8 +188,7 @@ describe('Sharp-only schema-2 handler', () => {
     expect(store.finish).toHaveBeenCalledTimes(1);
   });
 
-  it('requires the bucket, table, and HTTPS management endpoint but no inference configuration', async () => {
-    vi.stubEnv('BEDROCK_MODEL_ID', ''); vi.stubEnv('BEDROCK_REGION', '');
+  it('requires the bucket, table, and HTTPS management endpoint', async () => {
     await handler(shotEvent(1));
     vi.stubEnv('BUCKET_NAME', ''); await expect(handler(shotEvent(1))).rejects.toThrow('Missing required');
     vi.stubEnv('BUCKET_NAME', 'test-bucket'); vi.stubEnv('WS_ENDPOINT', 'wss://invalid');

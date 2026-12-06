@@ -5,7 +5,6 @@ import {
   buildRawPhotoKey,
   parseRawPhotoKey,
   buildFinalPhotoKey,
-  buildCutoutKey,
   readPhotoFromS3,
   readRawPhotoFromS3,
   readSessionRawPhoto,
@@ -56,10 +55,6 @@ describe('S3 Key Utilities', () => {
 
   it('builds final photo key correctly', () => {
     expect(buildFinalPhotoKey('session-123')).toBe('final/session-123.jpg');
-  });
-
-  it('builds cutout key correctly', () => {
-    expect(buildCutoutKey('session-123', 3)).toBe('work/session-123/3.png');
   });
 });
 

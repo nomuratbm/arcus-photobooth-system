@@ -112,16 +112,7 @@ export interface ServiceConfig {
   bucketName: string;
   tableName: string;
   wsEndpoint: string;
-  bedrockRegion: string;
-  bedrockModelId: string;
   defaultEventId: string;
-}
-
-export interface SlotInput {
-  /** Subtle background image buffer for this slot. */
-  backgroundBuffer: Buffer;
-  /** Transparent background-removed cutout for this slot. */
-  cutoutBuffer: Buffer;
 }
 
 /** Output of Sharp EXIF auto-orientation and landmark coordinate alignment. */

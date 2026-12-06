@@ -1,7 +1,7 @@
 {
   "name": "process-photo",
   "version": "1.0.0",
-  "description": "Photobooth image processing Lambda service (Bedrock background removal + Sharp compositing)",
+  "description": "Photobooth image processing Lambda service (Sharp-only compositing: hats, verdict frame, three-shot session layout)",
   "main": "dist/index.mjs",
   "type": "module",
   "scripts": {
@@ -9,9 +9,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:bedrock": "tsx tests/test-bedrock.ts",
-    "test:composite": "tsx tests/local-runner.ts",
-    "test:sample": "tsx tests/process-sample.ts",
     "compose:harness": "tsx scripts/compose-harness.ts",
     "compose:preview": "tsx scripts/preview-server.ts",
     "package": "bash scripts/package-lambda.sh arm64",
@@ -19,7 +16,6 @@
   },
   "dependencies": {
     "@aws-sdk/client-apigatewaymanagementapi": "^3.750.0",
-    "@aws-sdk/client-bedrock-runtime": "^3.750.0",
     "@aws-sdk/client-dynamodb": "^3.750.0",
     "@aws-sdk/client-s3": "^3.750.0",
     "@aws-sdk/lib-dynamodb": "^3.750.0",

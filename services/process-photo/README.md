@@ -1,9 +1,15 @@
 # `services/process-photo`
 
 Photobooth image processing Lambda service:
-**S3 Event → Bedrock AI Background Removal → Sharp Compositing → S3 Upload → WebSocket Notification**.
+**S3 shot event → three-shot session coordinator → Sharp compositing (hats → session layout → verdict frame) → S3 upload → WebSocket notification**.
 
 Part of the **ARCUS Photobooth System**.
+
+> **No background removal.** This service does not call Bedrock, Rekognition, or any
+> other cutout model. The guest's real background is preserved end to end: captures are
+> contain-fitted into their slots without cropping, and only the hat and the frame are
+> drawn on top. The legacy Bedrock client, strip compositor and `work/` cutout plumbing
+> have been deleted from the source tree.
 
 ---
 
@@ -13,56 +19,69 @@ Part of the **ARCUS Photobooth System**.
 sequenceDiagram
     autonumber
     actor Guest as Kiosk / Guest
-    participant S3 as Amazon S3 (raw/)
+    participant S3 as Amazon S3 (raw/{photoId}/{1,2,3}.jpg)
     participant Lambda as process-photo Lambda
-    participant Bedrock as Amazon Bedrock (Stability AI)
-    participant DDB as DynamoDB (Sessions)
+    participant DDB as DynamoDB (three-shot session item)
     participant WS as API Gateway WebSocket
 
-    Guest->>S3: Upload raw/{photoId}.jpg
-    S3->>Lambda: ObjectCreated event
-    Lambda->>DDB: Read session (connectionId, eventId, bgId, frameId)
-    Lambda->>DDB: Update status to "processing"
-    Lambda->>S3: Download raw/{photoId}.jpg
-    Lambda->>Bedrock: Remove background (Stability AI)
-    Bedrock-->>Lambda: Transparent PNG cutout
-    Lambda->>S3: Load assets/ (cached in memory)
-    Lambda->>Lambda: Sharp composite: Background -> Cutout -> Frame
-    Lambda->>S3: Upload final/{photoId}.jpg (image/jpeg)
-    Lambda->>DDB: Update status to "done"
-    Lambda->>WS: PostToConnection { status: "done", key: "final/{photoId}.jpg" }
-    WS-->>Guest: Kiosk renders final photo!
+    Guest->>S3: Upload each accepted capture
+    S3->>Lambda: ObjectCreated event per shot
+    Lambda->>DDB: Claim shot slot (lease) and store per-shot analysis
+    Note over Lambda,DDB: Smile ratio per shot; verdict is derived upstream<br/>by services/presign and stored on the session item
+    Lambda->>S3: Read raw/{photoId}/{1,2,3}.jpg (after shot 3)
+    Lambda->>Lambda: normalizeRawPhoto (EXIF orientation + landmark alignment)
+    Lambda->>Lambda: applyHats per shot (Santa hat on every detected face)
+    Lambda->>Lambda: composeSessionPhotos (three shots on the 1200x1600 canvas)
+    Lambda->>Lambda: applyFrame with the session verdict (nice / naughty)
+    Lambda->>S3: PutObject final/{photoId}.jpg (image/jpeg, If-None-Match: *)
+    Lambda->>DDB: Mark session done
+    Lambda->>WS: PostToConnection { schemaVersion: 2, status: "done", key, verdict }
+    WS-->>Guest: Kiosk renders the framed three-shot photo
 ```
 
 ---
 
-## Checklist Coverage
+## Pipeline Stages
 
-| # | Task | Implementation | Status |
+| # | Stage | Implementation | Notes |
 |---|---|---|---|
-| 1 | Lambda handler triggered by S3 ObjectCreated on `raw/` | `src/index.ts` (`handler`) | ✅ Done |
-| 2 | Read the raw photo from S3 (`raw/{photoId}.jpg`) | `src/s3.ts` (`readPhotoFromS3`) | ✅ Done |
-| 3 | Bedrock call for background removal (check model & region) | `src/bedrock.ts` (`removeBackgroundWithBedrock`) | ✅ Done |
-| 4 | Load background and frame from `assets/` with memory cache | `src/assets.ts` (`loadBackgroundAndFrame`) | ✅ Done |
-| 5 | Sharp compositing: Background -> Cutout -> Frame | `src/composite.ts` (`compositePhoto`) | ✅ Done |
-| 6 | Write `final/{photoId}.jpg` (image/jpeg, retry-safe overwrite) | `src/s3.ts` (`writeFinalPhotoToS3`) | ✅ Done |
-| 7 | Look up connection ID, send result, ignore `GoneException` | `src/websocket.ts` (`sendWebSocketNotification`) | ✅ Done |
-| 8 | Send error messages on failure, update DynamoDB status | `src/index.ts` error handling block | ✅ Done |
-| 9 | Test locally with sample photos | `tests/test-bedrock.ts`, `tests/local-runner.ts` | ✅ Done |
-| 10 | Tune memory and timeout | Configured: 2048 MB memory, 60s timeout | ✅ Done |
-| 11 | Package Sharp for Lambda runtime | `scripts/package-lambda.sh` (Linux native binaries) | ✅ Done |
+| 1 | Handler triggered by S3 ObjectCreated on `raw/{photoId}/{1\|2\|3}.jpg` | `src/index.ts` (`createProcessPhotoHandler`) | Thin adapter binding Sharp-only deps to the shared coordinator |
+| 2 | Shot ordering, leases, retries and duplicate recovery | `shared/lib` (`createThreeShotHandler`) | Shared with `services/process-photo-stub` |
+| 3 | Read and validate each accepted capture | `src/s3.ts` (`readSessionRawPhoto`), `src/session-pipeline.ts` (`validateSessionRawPhoto`) | JPEG only; dimensions must match the stored analysis |
+| 4 | Orientation + landmark normalization | `src/normalize.ts` (`normalizeRawPhoto`) | No pixel content is replaced |
+| 5 | Smile scoring → verdict | `shared/scoring` (`computeSmileRatio`, `aggregateRatio`, `verdictFor`) | Applied by `services/presign` at accept time; the session mean must equal the stored `smileRatio` |
+| 6 | Santa hat on every detected face | `src/compose/apply-hats.ts` (`applyHats`) | Per shot, before layout |
+| 7 | Three shots appended onto the canvas | `src/session-layout.ts` (`composeSessionPhotos`) | 1200×1600, three 1090×408 slots, `fit: 'contain'` so nothing is cropped and backgrounds stay intact |
+| 8 | Verdict frame overlaid once | `src/compose/apply-frame.ts` (`applyFrame`, `photoFit: 'canvas'`) | `assets/frames/{eventId}/{nice\|naughty}.png` |
+| 9 | Encode final JPEG | `src/session-pipeline.ts` | mozjpeg, quality 90 |
+| 10 | Write `final/{photoId}.jpg` | `src/s3.ts` (`saveFinalJpegToS3`) | `If-None-Match: *` keeps retries from overwriting |
+| 11 | Notify the kiosk, ignore `GoneException` | `src/websocket.ts` (`notifySessionResult`) | schemaVersion 2 `done` / `error` messages |
+
+---
+
+## Assets
+
+| Asset | Key | Loaded by |
+|---|---|---|
+| Santa hat | `assets/hats/santa.png` | `src/compose/assets.ts` (`HAT_KEY`) |
+| Nice frame | `assets/frames/{eventId}/nice.png` | `src/compose/assets.ts` (`frameKey`) |
+| Naughty frame | `assets/frames/{eventId}/naughty.png` | `src/compose/assets.ts` (`frameKey`) |
+
+Assets are cached in memory across warm invocations. A missing hat or frame raises
+`ASSET_MISSING` (terminal); permission and network failures stay retryable.
+No background assets are read by this service.
 
 ---
 
 ## Lambda Sizing & Tuning
 
-| Configuration | Recommended Value | Rationale |
+| Configuration | Value | Rationale |
 |---|---|---|
-| **Runtime** | Node.js 20.x (`nodejs20.x`) | Built-in AWS SDK v3, ESM support |
-| **Architecture** | `arm64` (Graviton2) | ~20% faster Sharp libvips operations, 20% lower cost |
-| **Memory** | `2048 MB` (or `1536 MB` min) | Sharp scales linearly with vCPU allocations. At 1769 MB+, Lambda gives a full 2nd vCPU core for multi-threaded image encoding. |
-| **Timeout** | `60 seconds` | Bedrock inference typically takes 5–25 seconds; image downloads and compositing take < 500 ms. |
-| **Ephemeral Storage** | `512 MB` (default) | All processing is performed in memory buffers; no disk spilling needed. |
+| **Runtime** | Node.js 24 (`nodejs24.x`) | The esbuild bundle targets `node24` |
+| **Architecture** | `arm64` (Graviton) | Faster Sharp/libvips work, lower cost |
+| **Memory** | `2048 MB` (minimum `1536 MB`) | Sharp scales with vCPU; 1769 MB+ earns a full second core |
+| **Timeout** | No longer Bedrock-bound | The old 60 s figure existed to absorb 5–25 s of Bedrock inference; Sharp-only compositing of a full session completes in well under a second, so the timeout can now be set by deployment policy |
+| **Ephemeral Storage** | `512 MB` (default) | Everything runs in memory buffers |
 
 ---
 
@@ -71,11 +90,11 @@ sequenceDiagram
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `BUCKET_NAME` | Yes | - | Photobooth S3 bucket |
-| `TABLE_NAME` | Yes | - | DynamoDB session state table |
-| `WS_ENDPOINT` | Yes | - | API Gateway WebSocket management endpoint |
-| `BEDROCK_REGION` | No | `us-east-1` | AWS region where Bedrock model runs |
-| `BEDROCK_MODEL_ID` | No | `us.stability.stable-image-remove-background-v1:0` | Bedrock inference profile ID |
-| `DEFAULT_EVENT_ID` | No | `default` | Fallback event ID for assets |
+| `TABLE_NAME` | Yes | - | DynamoDB three-shot session table |
+| `WS_ENDPOINT` | Yes | - | API Gateway WebSocket **management** endpoint (`https://`, not `wss://`) |
+| `DEFAULT_EVENT_ID` | No | `default` | Legacy diagnostic-config fallback; the active handler reads `eventId` from the session item |
+
+`getProcessorConfig()` throws unless the three required variables are present.
 
 ---
 
@@ -88,16 +107,17 @@ npm test
 # 2. Verify TypeScript type checking
 npm run typecheck
 
-# 3. Live Bedrock diagnostic test (calls AWS Bedrock and saves transparent cutout)
-npm run test:bedrock
-
-# 4. Local visual compositing runner (produces composite_result.jpg)
-npm run test:composite
-
-# 5. Build bundle with esbuild
+# 3. Build the Lambda bundle with esbuild
 npm run build
 
-# 6. Package Lambda zip with Linux native Sharp binaries
+# 4. Local hat/frame compositing harness and preview server
+npm run compose:harness
+npm run compose:preview
+
+# 5. Package the Lambda zip with Linux native Sharp binaries
 npm run package        # arm64 (default)
 npm run package:x64    # x64
 ```
+
+`infra/scripts/build-artifacts.sh` asserts the built bundle contains no legacy
+processing module, so a re-introduced background-removal path fails the artifact build.
