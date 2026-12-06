@@ -29,7 +29,15 @@ export function useVisionLoader() {
 
   useEffect(() => {
     try {
-      const worker = new Worker("/vision/loader.js");
+      const params = new URLSearchParams(window.location.search);
+      const workerUrl = new URL("/vision/loader.js", window.location.origin);
+      if (params.has("vision-benchmark")) {
+        const edge = params.get("vision-edge");
+        if (edge && ["256", "320", "384"].includes(edge)) {
+          workerUrl.searchParams.set("edge", edge);
+        }
+      }
+      const worker = new Worker(workerUrl);
       const detector = createFaceDetector(worker);
       detectorRef.current = detector;
 

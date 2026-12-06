@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { resolve } from "node:path";
 
 function imageHosts(): { protocol: "https"; hostname: string }[] {
   const patterns = [{ protocol: "https" as const, hostname: "*.cloudfront.net" }];
@@ -18,6 +19,12 @@ function imageHosts(): { protocol: "https"; hostname: string }[] {
 }
 
 const nextConfig: NextConfig = {
+  turbopack: {
+    root: resolve(__dirname, "../.."),
+    resolveAlias: {
+      "./computeSmileRatio.js": "../../shared/scoring/computeSmileRatio.ts",
+    },
+  },
   async headers() {
     return [
       {

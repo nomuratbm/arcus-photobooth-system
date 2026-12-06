@@ -3,7 +3,8 @@ const assets = [
   { name: "face_detection_yunet_2023mar.onnx", bytes: 232589 },
 ];
 const detectionMaxEdge = 640;
-const liveDetectionMaxEdge = 320;
+const benchmarkEdge = Number(new URL(self.location.href).searchParams.get("edge"));
+const liveDetectionMaxEdge = [256, 320, 384].includes(benchmarkEdge) ? benchmarkEdge : 320;
 const confidenceThreshold = 0.85;
 const nmsThreshold = 0.3;
 let bitmapContext;
