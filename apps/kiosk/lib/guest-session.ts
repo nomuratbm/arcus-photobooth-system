@@ -4,10 +4,10 @@ import { openManagedSession, type ManagedSession } from "@/lib/socket";
 import { requestPresign, uploadJpeg } from "@/lib/upload";
 
 /** Default per-photo countdown; operators can pick another COUNTDOWN_OPTIONS value in the booth. */
-export const COUNTDOWN_SECONDS = 5;
+export const COUNTDOWN_SECONDS = 10;
 
 /** Countdown lengths offered in the booth, tuned for different customer arrival rates. */
-export const COUNTDOWN_OPTIONS: readonly number[] = [5, 10];
+export const COUNTDOWN_OPTIONS: readonly number[] = [10];
 
 /**
  * The Bedrock background-removal model allows 1 request per minute. Within a
@@ -82,12 +82,12 @@ export function startGuestSession(input: GuestSessionInput): { cancel: () => voi
 
   if (!wsUrl) {
     onPhase({ type: "error", message: "WebSocket URL is not configured." });
-    return { cancel() {} };
+    return { cancel() { } };
   }
 
   if (!cloudfrontDomain) {
     onPhase({ type: "error", message: "CloudFront domain is not configured." });
-    return { cancel() {} };
+    return { cancel() { } };
   }
 
   const sessionId = crypto.randomUUID();
