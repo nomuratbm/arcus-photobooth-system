@@ -35,6 +35,21 @@ function videoConstraints(cameraId: string): MediaTrackConstraints {
   return { deviceId: { exact: cameraId }, ...size };
 }
 
+// Turns a getUserMedia DOMException into a message a guest can act on.
+function cameraErrorMessage(error: unknown): string {
+  const code = (error as { name?: string })?.name ?? "";
+  if (code === "NotAllowedError" || code === "SecurityError") {
+    return "Camera access was blocked. Allow the camera in your browser, then press Try again.";
+  }
+  if (code === "NotFoundError" || code === "OverconstrainedError") {
+    return "We can't find a camera. Check that one is connected, then press Try again.";
+  }
+  if (code === "NotReadableError") {
+    return "The camera is being used by another app. Close that app, then press Try again.";
+  }
+  return "The camera isn't available right now. Press Try again in a moment.";
+}
+
 function statusLabel(
   phase: GuestPhase,
   cameraError: string | null,
@@ -74,6 +89,9 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
   const [idleCooldown, setIdleCooldown] = useState(0);
+  // Bumping this re-runs the camera effect, so Try again re-requests permission
+  // and retries getUserMedia with the same device choice.
+  const [retryCount, setRetryCount] = useState(0);
   // Per-photo countdown chosen by the operator (5s keeps the queue moving,
   // 10s gives slower arrivals more time to pose). Locked while a session runs.
   const [countdownSeconds, setCountdownSeconds] = useState<number>(COUNTDOWN_SECONDS);
@@ -102,6 +120,9 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
     mountedRef.current = true;
     let cancelled = false;
 
+    setCameraError(null);
+    setCameraReady(false);
+
     async function startCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -120,11 +141,10 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
         video.srcObject = stream;
         await video.play().catch(() => undefined);
         if (!cancelled) setCameraReady(true);
-      } catch {
-        if (!cancelled) {
-          setCameraReady(false);
-          setCameraError("Camera access is required to take a photo.");
-        }
+      } catch (error: unknown) {
+        if (cancelled) return;
+        setCameraReady(false);
+        setCameraError(cameraErrorMessage(error));
       }
     }
 
@@ -136,13 +156,17 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
       sessionRef.current?.cancel();
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
-  }, [config.cameraId]);
+  }, [config.cameraId, retryCount]);
 
   const handleReset = useCallback(() => {
     sessionRef.current?.cancel();
     sessionRef.current = null;
     setBoothPhase({ type: "idle" });
   }, [setBoothPhase]);
+
+  const handleCameraRetry = useCallback(() => {
+    setRetryCount((count) => count + 1);
+  }, []);
 
   useEffect(() => {
     if (phase.type !== "done") return;
@@ -193,9 +217,6 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
             className="absolute inset-0 h-full w-full -scale-x-100 object-cover"
           />
           {cooldownSeconds > 0 ? <NextPhotoTimer seconds={cooldownSeconds} /> : null}
-          {cameraError !== null && phase.type === "idle" ? (
-            <p className="absolute inset-x-6 bottom-6 text-center text-sm">{cameraError}</p>
-          ) : null}
           {phase.type === "countdown" ? (
             <CountdownOverlay seconds={phase.seconds} shot={phase.shot} />
           ) : null}
@@ -204,6 +225,13 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
           ) : null}
           {phase.type === "error" ? (
             <BoothNotice message={phase.message} action="Try again" onAction={handleReset} />
+          ) : null}
+          {cameraError !== null && phase.type === "idle" ? (
+            <BoothNotice
+              message={cameraError}
+              action="Try again"
+              onAction={handleCameraRetry}
+            />
           ) : null}
         </section>
 
