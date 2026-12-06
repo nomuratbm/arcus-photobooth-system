@@ -18,6 +18,14 @@ function imageHosts(): { protocol: "https"; hostname: string }[] {
 }
 
 const nextConfig: NextConfig = {
+  async headers() {
+    return [
+      {
+        source: "/vision/:asset(opencv-5\\.1\\.0\\.js|face_detection_yunet_2023mar\\.onnx)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ];
+  },
   serverExternalPackages: [
     "@aws-sdk/client-s3",
     "@aws-sdk/s3-request-presigner",
