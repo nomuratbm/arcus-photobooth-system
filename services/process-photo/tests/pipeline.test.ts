@@ -7,6 +7,7 @@ import {
   ComposeError,
   FRAME_WINDOW,
   OUTPUT_SIZE,
+  applyHats,
   type ComposeAssets,
   type Verdict,
 } from '../src/compose/index.js';
@@ -19,6 +20,7 @@ import {
   type ApplyHatsFn,
 } from '../src/pipeline.js';
 import { ProcessingError, type Face } from '../src/types.js';
+import { aggregateRatio, verdictFor } from '../../../shared/scoring/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -199,6 +201,57 @@ describe('pipeline orchestration', () => {
     expect(meta.format).toBe('jpeg');
     expect(meta.width).toBe(1200);
     expect(meta.height).toBe(1600);
+  });
+
+  it.each([
+    { ratio: 0.6, expected: 'naughty' },
+    { ratio: 0.9, expected: 'nice' },
+  ] as const)('composes and uploads the $expected verdict from pose-filtered scoring', async ({ ratio, expected }) => {
+    const image = fs.readFileSync(GUEST_SAMPLE_PATH);
+    const assets = await createTestAssets();
+    const usable = makeFace({
+      leftEye: { x: 400, y: 374 }, rightEye: { x: 500, y: 374 },
+      nose: { x: 450, y: 414 },
+      mouthLeft: { x: 450 - ratio * 50, y: 456 },
+      mouthRight: { x: 450 + ratio * 50, y: 456 },
+    });
+    const turned = makeFace({
+      box: { x: 560, y: 262, width: 196, height: 250 },
+      leftEye: { x: 600, y: 374 }, rightEye: { x: 700, y: 374 },
+      nose: { x: 750, y: 414 },
+      mouthLeft: { x: 550, y: 456 }, mouthRight: { x: 750, y: 456 },
+    });
+    const faces = [usable, turned];
+    expect(aggregateRatio(faces)).toBeCloseTo(ratio, 12);
+    const verdict = verdictFor(aggregateRatio(faces));
+    expect(verdict).toBe(expected);
+    if (verdict === null) throw new Error('Expected a usable group verdict');
+
+    const hats = vi.fn(applyHats);
+    const upload = vi.fn(async (_bucket: string, id: string, _jpeg: Buffer, _verdict: Verdict) => `final/${id}.jpg`);
+    const run = createPipeline({ applyHats: hats, writeFinalPhoto: upload });
+    const photoId = 'a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d';
+    const result = await run({ image, faces, verdict, assets, photoId, bucket: 'test-bucket' });
+
+    // Pose filtering affects the verdict, not which guests receive hats.
+    expect(hats).toHaveBeenCalledWith(image, faces, assets.hat);
+    expect(upload).toHaveBeenCalledExactlyOnceWith('test-bucket', photoId, result.jpegBuffer, expected);
+    expect(result.verdict).toBe(expected);
+    expect(result.finalKey).toBe(`final/${photoId}.jpg`);
+    expect(await sharp(result.jpegBuffer).metadata()).toMatchObject({
+      format: 'jpeg', width: 1200, height: 1600,
+    });
+    const pixel = await sharp(result.jpegBuffer).extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer();
+    expect(expected === 'nice' ? pixel[1] > pixel[0] : pixel[0] > pixel[1]).toBe(true);
+
+    const unusableVerdict = verdictFor(aggregateRatio([turned]));
+    expect(unusableVerdict).toBeNull();
+    upload.mockClear();
+    await expect(run({
+      image, faces: [turned], verdict: unusableVerdict as unknown as Verdict,
+      assets, photoId, bucket: 'test-bucket',
+    })).rejects.toMatchObject({ code: 'INVALID_ANALYSIS', stage: 'pipeline-validate' });
+    expect(upload).not.toHaveBeenCalled();
   });
 
   it('rejects invalid image, missing/empty faces, and missing/invalid verdict before invoking stages', async () => {

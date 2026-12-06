@@ -1,10 +1,10 @@
 import type { FaceBox, Point, SmileLandmarks } from './types.js';
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isFiniteNumber(value: unknown): value is number {
+export function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
@@ -12,11 +12,11 @@ function isPositiveFinite(value: unknown): value is number {
   return isFiniteNumber(value) && value > 0;
 }
 
-function isValidPoint(point: unknown): point is Point {
+export function isValidPoint(point: unknown): point is Point {
   return isPlainObject(point) && isFiniteNumber(point.x) && isFiniteNumber(point.y);
 }
 
-function isValidBox(box: unknown): box is FaceBox {
+export function isValidBox(box: unknown): box is FaceBox {
   if (!isPlainObject(box)) {
     return false;
   }
