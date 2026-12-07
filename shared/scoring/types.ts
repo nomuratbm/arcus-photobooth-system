@@ -45,7 +45,10 @@ export type SmileLandmarks = Pick<
   Face,
   'leftEye' | 'rightEye' | 'mouthLeft' | 'mouthRight'
 > &
-  Partial<Pick<Face, 'box' | 'confidence' | 'nose'>>;
+  Partial<Pick<Face, 'box' | 'confidence' | 'nose'>> & {
+    /** Optional finite `[0, 1]` classifier smile probability (`P(happy)`). */
+    smileScore?: number;
+  };
 
 /** Eye and nose geometry required for pose checks; detector metadata is optional. */
 export type TurnedFaceLandmarks = Pick<Face, 'leftEye' | 'rightEye' | 'nose'> &
@@ -97,6 +100,6 @@ export type Verdict = 'nice' | 'naughty';
 
 /** Shared configuration governing the smile verdict threshold. */
 export interface ScoringConfig {
-  /** Minimum dimensionless smile ratio (`mouthWidth / eyeDistance`) required for `'nice'`. */
+  /** Minimum smile score (classifier `P(happy)` in `[0, 1]`, or legacy `mouthWidth / eyeDistance` ratio) required for `'nice'`. */
   smileThreshold: number;
 }

@@ -355,11 +355,11 @@ describe('evaluateFace, evaluateFaces, and aggregateRatio integration', () => {
   });
 
   it('feeds only usable-face averages into the preserved verdict API', () => {
-    const narrow = makeFace(); // 0.6
-    const wide = makeFace({ mouthLeft: { x: 150, y: 270 }, mouthRight: { x: 250, y: 270 } });
+    const narrow = makeFace({ mouthLeft: { x: 180, y: 270 }, mouthRight: { x: 220, y: 270 } }); // 0.4
+    const wide = makeFace({ mouthLeft: { x: 150, y: 270 }, mouthRight: { x: 250, y: 270 } }); // 1.0
     const turned = makeFace({ nose: { x: 290, y: 220 }, mouthRight: { x: 370, y: 270 } });
     const ratio = aggregateRatio([narrow, wide, turned]);
-    expect(ratio).toBeCloseTo(0.8, 12);
+    expect(ratio).toBeCloseTo(0.7, 12);
     expect(verdictFor(ratio)).toBe('nice');
     expect(verdictFor(aggregateRatio([narrow, turned]))).toBe('naughty');
     expect(verdictFor(aggregateRatio([turned]))).toBeNull();
@@ -401,7 +401,7 @@ describe('evaluateFace, evaluateFaces, and aggregateRatio integration', () => {
           const faces = [transform(usable), transform(turned)];
           expect(evaluateFaces(faces).map((result) => result.isUsable)).toEqual([true, false]);
           expect(aggregateRatio(faces)).toBeCloseTo(0.6, 12);
-          expect(verdictFor(aggregateRatio(faces))).toBe('naughty');
+          expect(verdictFor(aggregateRatio(faces))).toBe('nice');
         }
       }
     },

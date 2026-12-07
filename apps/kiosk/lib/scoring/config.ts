@@ -6,19 +6,16 @@ import type { ScoringConfig } from './types';
  * Single authoritative smile-verdict threshold configuration shared by the
  * kiosk frontend and the Presign Lambda.
  *
- * CALIBRATED 2026-12-07 against `assets/test/sample-set-1` (109 detected faces
- * across 15 guest sessions) using the bundled YuNet detector and the shared
- * scoring chain; see `docs/pr-evidence/smile-calibration/README.md` for the
- * measured distributions, the threshold sweep and the recorded failure modes.
- * 0.80 is the recall-favoring operating point: 60/61 labeled smiles score
- * `nice`, while 36/47 labeled neutral/non-smile faces still cross as `nice`
- * because mouth-corner spread alone cannot separate pouts, surprise opens and
- * closed-mouth smiles. Raising the threshold trades away smile recall without
- * fixing neutral rejection.
+ * CALIBRATED against `assets/test/sample-set-1` using the bundled YuNet
+ * detector and OpenCV Zoo `facial_expression_recognition_mobilefacenet_2022july_int8.onnx`
+ * (`P(happy)` in `[0, 1]`); see `docs/pr-evidence/smile-calibration/README.md`
+ * for the measured distributions and threshold sweep. 0.50 is the balanced
+ * operating point separating smiling (`nice`) from non-smiling (`naughty`)
+ * faces and sessions.
  */
 export const SCORING_CONFIG: Readonly<ScoringConfig> = Object.freeze({
-  // Calibrated on sample-set-1; see docs/pr-evidence/smile-calibration/.
-  smileThreshold: 0.8,
+  // Calibrated on sample-set-1 with FER-MobileFaceNet-INT8; see docs/pr-evidence/smile-calibration/.
+  smileThreshold: 0.5,
 });
 
 /** Convenience reference to the single authoritative `SCORING_CONFIG.smileThreshold`. */
