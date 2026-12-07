@@ -80,6 +80,10 @@ export async function captureAnalyzedJpeg(
   const blob = await captureJpeg(video);
   const bitmap = await createImageBitmap(blob);
   try {
+    // detectFaces transfers the bitmap to the vision worker, which detaches it
+    // here: a transferred ImageBitmap silently reports width/height of 0.
+    // Read the dimensions before the transfer, never after.
+    const { width, height } = bitmap;
     const faces = await detectFaces(bitmap);
     const smileRatio = aggregateRatio(faces);
     if (faces.length === 0 || smileRatio === null) {
@@ -87,7 +91,7 @@ export async function captureAnalyzedJpeg(
     }
     return {
       blob,
-      analysis: { width: bitmap.width, height: bitmap.height, smileRatio, faces },
+      analysis: { width, height, smileRatio, faces },
     };
   } finally {
     bitmap.close();
