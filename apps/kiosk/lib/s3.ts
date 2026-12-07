@@ -6,6 +6,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { finalImageUrl, SHOT_COUNT, type PrintPhoto } from "@/lib/contracts";
+import { resolveAwsRegion } from "@/lib/aws-config";
 
 let client: S3Client | undefined;
 let clientRegion: string | undefined;
@@ -120,7 +121,7 @@ async function listRawFromS3(bucket: string, region: string): Promise<PrintPhoto
  */
 export async function listRawPhotos(): Promise<PrintPhoto[]> {
   const bucket = process.env.BUCKET_NAME;
-  const region = process.env.AWS_REGION;
+  const region = resolveAwsRegion();
   if (!bucket || !region) return [];
 
   try {
@@ -137,7 +138,7 @@ export async function getRawPhotoBytes(
   shot: number,
 ): Promise<Uint8Array | null> {
   const bucket = process.env.BUCKET_NAME;
-  const region = process.env.AWS_REGION;
+  const region = resolveAwsRegion();
   if (!bucket || !region) return null;
 
   try {
@@ -163,7 +164,7 @@ const DEV_SAMPLE_PHOTOS: PrintPhoto[] = [
 
 export async function listFinalPhotos(): Promise<PrintPhoto[]> {
   const bucket = process.env.BUCKET_NAME;
-  const region = process.env.AWS_REGION;
+  const region = resolveAwsRegion();
   const domain = process.env.NEXT_PUBLIC_CLOUDFRONT_DOMAIN?.trim();
   const isDev = process.env.NODE_ENV !== "production";
 

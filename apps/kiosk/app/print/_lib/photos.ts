@@ -17,6 +17,7 @@ import {
   type Verdict,
 } from "./types";
 import { collectRawPhotos, type RawObject } from "./raw-shots";
+import { resolveAwsRegion } from "../../../lib/aws-config";
 
 const FINAL_PREFIX = "final/";
 const RAW_PREFIX = "raw/";
@@ -235,7 +236,7 @@ export async function listProcessedPhotos(
   options: ListProcessedPhotosOptions = {},
 ): Promise<ProcessedPhoto[]> {
   const bucket = (options.bucket ?? process.env.BUCKET_NAME)?.trim();
-  const region = (options.region ?? process.env.AWS_REGION)?.trim();
+  const region = (options.region ?? resolveAwsRegion())?.trim();
   const rawDomain =
     options.cloudfrontDomain ??
     process.env.NEXT_PUBLIC_CLOUDFRONT_DOMAIN ??
@@ -361,7 +362,7 @@ export async function listRawPhotos(
   options: ListRawPhotosOptions = {},
 ): Promise<RawPhoto[]> {
   const bucket = (options.bucket ?? process.env.BUCKET_NAME)?.trim();
-  const region = (options.region ?? process.env.AWS_REGION)?.trim();
+  const region = (options.region ?? resolveAwsRegion())?.trim();
   if (!bucket || !region) return [];
 
   const s3: S3Like = options.s3Client ?? getS3Client(region);

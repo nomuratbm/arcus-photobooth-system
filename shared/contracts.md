@@ -441,7 +441,9 @@ Aggregation rules:
 
 `verdictFor(ratio, configOrThreshold?)` in `shared/scoring/verdictFor.ts` classifies a numeric smile ratio against `SCORING_CONFIG.smileThreshold` (also exported as `SMILE_THRESHOLD` in `shared/scoring/config.ts`). Both the kiosk and `services/presign` import `verdictFor` so they share a single threshold.
 
-`SCORING_CONFIG.smileThreshold` is `0.72`, an uncalibrated placeholder pending real-photo calibration.
+`SCORING_CONFIG.smileThreshold` is `0.80`, calibrated 2026-12-07 against `assets/test/sample-set-1` (109 detected faces across 15 guest sessions) using the bundled YuNet detector; evidence and reproduction steps live in `docs/pr-evidence/smile-calibration/`.
+
+Measured calibration failures (recorded per prompt 07): mouth-corner spread alone does not cleanly separate smiles from non-smiles. At `0.80`, 60 of 61 labeled smile faces (open or closed-mouth) score `nice`, but 36 of 47 labeled neutral/non-smile faces also cross (pouts and surprise-open mouths widen the mouth line; several closed-mouth smiles sit at `0.78`–`0.84`). Session-level three-capture means spanned `0.8279`–`0.928` for every session with a usable face, so the mean verdict does not currently reject neutral sessions either. Reliable neutral rejection requires an additional feature (mouth-curvature or lip-raise) or classifier; that is a contract-amendment candidate, not a threshold retune. The `checkTurnedFace` threshold (`0.75`) remains an uncalibrated placeholder; it excluded 5 clearly turned sample faces.
 
 Classification rules:
 

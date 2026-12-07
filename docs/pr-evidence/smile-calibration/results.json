@@ -1,0 +1,4865 @@
+{
+  "generatedAt": "2026-12-07T01:31:11.787Z",
+  "prompt": "07 — detector calibration (smile threshold)",
+  "codePaths": {
+    "detectorAssets": "apps/kiosk/public/vision (opencv-5.1.0.js + face_detection_yunet_2023mar.onnx)",
+    "decode": "apps/kiosk/lib/vision/detect-faces.ts createFaceDetector",
+    "scoring": "shared/scoring computeSmileRatio / checkTurnedFace / verdictFor",
+    "workerParameters": "public/vision/loader.js still-image path"
+  },
+  "detectorParams": {
+    "detectionMaxEdge": 640,
+    "confidenceThreshold": 0.85,
+    "nmsThreshold": 0.3,
+    "topK": 5000
+  },
+  "configuredSmileThreshold": 0.8,
+  "sampleSet": {
+    "dir": "assets/test/sample-set-1",
+    "files": 46,
+    "images": 46
+  },
+  "summary": {
+    "facesDetected": 109,
+    "imagesWithNoFace": [
+      "a7180b67-6330-4df4-8288-080ac39813d3-1.jpg",
+      "a7180b67-6330-4df4-8288-080ac39813d3-3.jpg"
+    ],
+    "perFaceRatio": {
+      "min": 0.7391,
+      "p25": 0.8264,
+      "median": 0.8504,
+      "p75": 0.8705,
+      "p90": 0.8888,
+      "max": 0.9357
+    },
+    "sessionMeanRatio": {
+      "min": 0.8279,
+      "p25": 0.839,
+      "median": 0.8457,
+      "p75": 0.8559,
+      "p90": 0.8668,
+      "max": 0.928
+    },
+    "sortedPerFaceRatios": [
+      0.7391,
+      0.7507,
+      0.7589,
+      0.7713,
+      0.78,
+      0.7828,
+      0.7859,
+      0.7867,
+      0.7899,
+      0.791,
+      0.7998,
+      0.7998,
+      0.8011,
+      0.8015,
+      0.8037,
+      0.8042,
+      0.8058,
+      0.8071,
+      0.8094,
+      0.81,
+      0.8106,
+      0.8127,
+      0.8158,
+      0.8159,
+      0.8165,
+      0.8185,
+      0.8199,
+      0.8264,
+      0.8282,
+      0.8298,
+      0.83,
+      0.8305,
+      0.8305,
+      0.8335,
+      0.8351,
+      0.8352,
+      0.8352,
+      0.8359,
+      0.8397,
+      0.84,
+      0.8404,
+      0.8408,
+      0.8415,
+      0.8417,
+      0.8423,
+      0.8437,
+      0.8445,
+      0.8453,
+      0.8464,
+      0.8468,
+      0.8482,
+      0.8487,
+      0.85,
+      0.8504,
+      0.8504,
+      0.8504,
+      0.8505,
+      0.8507,
+      0.853,
+      0.8536,
+      0.8538,
+      0.8544,
+      0.8551,
+      0.8551,
+      0.8564,
+      0.8569,
+      0.8579,
+      0.8592,
+      0.8595,
+      0.8597,
+      0.8621,
+      0.8623,
+      0.8625,
+      0.8636,
+      0.8636,
+      0.8646,
+      0.8649,
+      0.8659,
+      0.8669,
+      0.867,
+      0.8703,
+      0.8705,
+      0.8717,
+      0.8717,
+      0.8721,
+      0.8735,
+      0.8749,
+      0.875,
+      0.875,
+      0.8772,
+      0.878,
+      0.8795,
+      0.8803,
+      0.8833,
+      0.8866,
+      0.8871,
+      0.8872,
+      0.8888,
+      0.8889,
+      0.8927,
+      0.8927,
+      0.895,
+      0.9003,
+      0.901,
+      0.9102,
+      0.9152,
+      0.9186,
+      0.9296,
+      0.9357
+    ]
+  },
+  "images": [
+    {
+      "file": "1a75e9f0-0cc4-479c-b1c4-d23de62ca635-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 3,
+      "faces": [
+        {
+          "confidence": 0.9355,
+          "box": {
+            "x": 781.5897,
+            "y": 106.9496,
+            "width": 116.2143,
+            "height": 147.2272
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 804.7339,
+              "y": 159.8322
+            },
+            "rightEye": {
+              "x": 861.23,
+              "y": 159.2701
+            },
+            "nose": {
+              "x": 829.2738,
+              "y": 187.8753
+            },
+            "mouthLeft": {
+              "x": 810.7645,
+              "y": 215.2989
+            },
+            "mouthRight": {
+              "x": 858.1899,
+              "y": 212.5755
+            }
+          },
+          "smileRatio": 0.8408,
+          "turnedFaceRatio": 0.5056,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.918,
+          "box": {
+            "x": 634.2401,
+            "y": 157.2989,
+            "width": 92.6265,
+            "height": 133.5196
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 660.9246,
+              "y": 205.8124
+            },
+            "rightEye": {
+              "x": 706.277,
+              "y": 206.4253
+            },
+            "nose": {
+              "x": 683.9717,
+              "y": 233.1255
+            },
+            "mouthLeft": {
+              "x": 664.1905,
+              "y": 254.7223
+            },
+            "mouthRight": {
+              "x": 701.1784,
+              "y": 255.6726
+            }
+          },
+          "smileRatio": 0.8158,
+          "turnedFaceRatio": 0.5955,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.895,
+          "box": {
+            "x": 472.6151,
+            "y": 127.2791,
+            "width": 104.6611,
+            "height": 124.3186
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 502.7514,
+              "y": 158.8243
+            },
+            "rightEye": {
+              "x": 552.25,
+              "y": 159.2316
+            },
+            "nose": {
+              "x": 525.6104,
+              "y": 181.5132
+            },
+            "mouthLeft": {
+              "x": 501.7039,
+              "y": 208.3892
+            },
+            "mouthRight": {
+              "x": 544.1633,
+              "y": 210.8782
+            }
+          },
+          "smileRatio": 0.8592,
+          "turnedFaceRatio": 0.4558,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "1a75e9f0-0cc4-479c-b1c4-d23de62ca635-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 3,
+      "faces": [
+        {
+          "confidence": 0.928,
+          "box": {
+            "x": 423.5161,
+            "y": 151.2204,
+            "width": 138.0655,
+            "height": 167.0039
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 482.0508,
+              "y": 208.2646
+            },
+            "rightEye": {
+              "x": 539.6487,
+              "y": 208.5553
+            },
+            "nose": {
+              "x": 521.0967,
+              "y": 241.7697
+            },
+            "mouthLeft": {
+              "x": 479.9762,
+              "y": 271.4471
+            },
+            "mouthRight": {
+              "x": 530.3707,
+              "y": 270.6485
+            }
+          },
+          "smileRatio": 0.875,
+          "turnedFaceRatio": 0.6059,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9241,
+          "box": {
+            "x": 616.2525,
+            "y": 183.3154,
+            "width": 100.1462,
+            "height": 131.7357
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 643.0817,
+              "y": 230.7265
+            },
+            "rightEye": {
+              "x": 690.9224,
+              "y": 232.0521
+            },
+            "nose": {
+              "x": 665.3568,
+              "y": 256.996
+            },
+            "mouthLeft": {
+              "x": 643.2433,
+              "y": 275.9623
+            },
+            "mouthRight": {
+              "x": 684.4626,
+              "y": 278.983
+            }
+          },
+          "smileRatio": 0.8636,
+          "turnedFaceRatio": 0.5361,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.8856,
+          "box": {
+            "x": 789.6965,
+            "y": 198.2874,
+            "width": 123.3239,
+            "height": 146.9723
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 819.9595,
+              "y": 250.7326
+            },
+            "rightEye": {
+              "x": 873.6478,
+              "y": 252.9227
+            },
+            "nose": {
+              "x": 841.9446,
+              "y": 280.5238
+            },
+            "mouthLeft": {
+              "x": 819.9711,
+              "y": 306.8365
+            },
+            "mouthRight": {
+              "x": 860.7497,
+              "y": 306.7344
+            }
+          },
+          "smileRatio": 0.7589,
+          "turnedFaceRatio": 0.5417,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "naughty"
+        }
+      ]
+    },
+    {
+      "file": "1a75e9f0-0cc4-479c-b1c4-d23de62ca635-3.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 3,
+      "faces": [
+        {
+          "confidence": 0.9246,
+          "box": {
+            "x": 587.6594,
+            "y": 135.6758,
+            "width": 73.9471,
+            "height": 89.5094
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 608.644,
+              "y": 165.6094
+            },
+            "rightEye": {
+              "x": 642.5252,
+              "y": 164.8016
+            },
+            "nose": {
+              "x": 628.2018,
+              "y": 181.5643
+            },
+            "mouthLeft": {
+              "x": 613.3954,
+              "y": 195.7065
+            },
+            "mouthRight": {
+              "x": 641.8903,
+              "y": 198.6558
+            }
+          },
+          "smileRatio": 0.8453,
+          "turnedFaceRatio": 0.4888,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9111,
+          "box": {
+            "x": 211.1819,
+            "y": 104.5964,
+            "width": 109.1124,
+            "height": 145.9359
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 285.7246,
+              "y": 151.0224
+            },
+            "rightEye": {
+              "x": 315.1757,
+              "y": 149.7448
+            },
+            "nose": {
+              "x": 326.284,
+              "y": 176.6249
+            },
+            "mouthLeft": {
+              "x": 289.3015,
+              "y": 208.2092
+            },
+            "mouthRight": {
+              "x": 311.0741,
+              "y": 207.4163
+            }
+          },
+          "smileRatio": 0.7391,
+          "turnedFaceRatio": 1.2492,
+          "usableForScoring": false,
+          "verdictAtConfiguredThreshold": "naughty"
+        },
+        {
+          "confidence": 0.9082,
+          "box": {
+            "x": 874.1563,
+            "y": 99.7851,
+            "width": 127.7564,
+            "height": 160.2881
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 887.5969,
+              "y": 166.9225
+            },
+            "rightEye": {
+              "x": 929.746,
+              "y": 165.9247
+            },
+            "nose": {
+              "x": 891.5397,
+              "y": 197.8785
+            },
+            "mouthLeft": {
+              "x": 898.4486,
+              "y": 225.4562
+            },
+            "mouthRight": {
+              "x": 931.2654,
+              "y": 220.8743
+            }
+          },
+          "smileRatio": 0.7859,
+          "turnedFaceRatio": 0.8495,
+          "usableForScoring": false,
+          "verdictAtConfiguredThreshold": "naughty"
+        }
+      ]
+    },
+    {
+      "file": "20eb4854-ebd5-4236-a796-a7d7a77ff049-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 3,
+      "faces": [
+        {
+          "confidence": 0.9273,
+          "box": {
+            "x": 239.5465,
+            "y": 202.8712,
+            "width": 224.3968,
+            "height": 276.4998
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 314.9454,
+              "y": 305.9699
+            },
+            "rightEye": {
+              "x": 421.7207,
+              "y": 309.1863
+            },
+            "nose": {
+              "x": 382.0806,
+              "y": 360.484
+            },
+            "mouthLeft": {
+              "x": 323.9795,
+              "y": 400.8091
+            },
+            "mouthRight": {
+              "x": 416.0625,
+              "y": 403.8821
+            }
+          },
+          "smileRatio": 0.8625,
+          "turnedFaceRatio": 0.5117,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9211,
+          "box": {
+            "x": 639.001,
+            "y": 186.7487,
+            "width": 86.0286,
+            "height": 109.7851
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 667.524,
+              "y": 232.7704
+            },
+            "rightEye": {
+              "x": 707.5687,
+              "y": 233.5148
+            },
+            "nose": {
+              "x": 689.4564,
+              "y": 254.7112
+            },
+            "mouthLeft": {
+              "x": 666.6544,
+              "y": 268.9879
+            },
+            "mouthRight": {
+              "x": 699.2721,
+              "y": 271.3571
+            }
+          },
+          "smileRatio": 0.8165,
+          "turnedFaceRatio": 0.5406,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9148,
+          "box": {
+            "x": 515.1427,
+            "y": 262.0713,
+            "width": 123.1246,
+            "height": 161.0097
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 558.7717,
+              "y": 328.152
+            },
+            "rightEye": {
+              "x": 612.8546,
+              "y": 330.0536
+            },
+            "nose": {
+              "x": 588.9402,
+              "y": 360.9158
+            },
+            "mouthLeft": {
+              "x": 557.4382,
+              "y": 383.6427
+            },
+            "mouthRight": {
+              "x": 599.7986,
+              "y": 383.6861
+            }
+          },
+          "smileRatio": 0.7828,
+          "turnedFaceRatio": 0.5907,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "naughty"
+        }
+      ]
+    },
+    {
+      "file": "20eb4854-ebd5-4236-a796-a7d7a77ff049-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 3,
+      "faces": [
+        {
+          "confidence": 0.9335,
+          "box": {
+            "x": 641.0684,
+            "y": 183.6743,
+            "width": 86.8671,
+            "height": 112.1748
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 668.9487,
+              "y": 228.7839
+            },
+            "rightEye": {
+              "x": 710.4893,
+              "y": 229.1186
+            },
+            "nose": {
+              "x": 693.1599,
+              "y": 250.746
+            },
+            "mouthLeft": {
+              "x": 668.6135,
+              "y": 266.1062
+            },
+            "mouthRight": {
+              "x": 703.2451,
+              "y": 268.2177
+            }
+          },
+          "smileRatio": 0.8352,
+          "turnedFaceRatio": 0.5311,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.926,
+          "box": {
+            "x": 486.8371,
+            "y": 274.1384,
+            "width": 112.9462,
+            "height": 147.9053
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 528.4888,
+              "y": 332.0727
+            },
+            "rightEye": {
+              "x": 580.8671,
+              "y": 334.0636
+            },
+            "nose": {
+              "x": 556.8308,
+              "y": 363.6157
+            },
+            "mouthLeft": {
+              "x": 523.4167,
+              "y": 383.1612
+            },
+            "mouthRight": {
+              "x": 568.2805,
+              "y": 384.6754
+            }
+          },
+          "smileRatio": 0.8564,
+          "turnedFaceRatio": 0.5842,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9169,
+          "box": {
+            "x": 235.7643,
+            "y": 182.3371,
+            "width": 219.7676,
+            "height": 254.6567
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 320.1683,
+              "y": 276.8727
+            },
+            "rightEye": {
+              "x": 415.3826,
+              "y": 282.078
+            },
+            "nose": {
+              "x": 383.5228,
+              "y": 330.2584
+            },
+            "mouthLeft": {
+              "x": 321.0471,
+              "y": 366.3153
+            },
+            "mouthRight": {
+              "x": 403.0233,
+              "y": 372.672
+            }
+          },
+          "smileRatio": 0.8623,
+          "turnedFaceRatio": 0.5576,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "20eb4854-ebd5-4236-a796-a7d7a77ff049-3.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 2,
+      "faces": [
+        {
+          "confidence": 0.9273,
+          "box": {
+            "x": 278.8545,
+            "y": 229.6849,
+            "width": 193.5715,
+            "height": 238.2817
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 344.5045,
+              "y": 323.6733
+            },
+            "rightEye": {
+              "x": 436.3005,
+              "y": 328.4152
+            },
+            "nose": {
+              "x": 396.0796,
+              "y": 376.0411
+            },
+            "mouthLeft": {
+              "x": 343.4456,
+              "y": 406.3824
+            },
+            "mouthRight": {
+              "x": 418.6391,
+              "y": 408.9554
+            }
+          },
+          "smileRatio": 0.8185,
+          "turnedFaceRatio": 0.5474,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9143,
+          "box": {
+            "x": 627.15,
+            "y": 182.6004,
+            "width": 95.7288,
+            "height": 116.3406
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 663.4548,
+              "y": 223.1375
+            },
+            "rightEye": {
+              "x": 704.9233,
+              "y": 224.7739
+            },
+            "nose": {
+              "x": 688.4398,
+              "y": 247.0033
+            },
+            "mouthLeft": {
+              "x": 662.679,
+              "y": 267.4341
+            },
+            "mouthRight": {
+              "x": 696.6991,
+              "y": 268.1374
+            }
+          },
+          "smileRatio": 0.8199,
+          "turnedFaceRatio": 0.5647,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "333aa72c-ad8f-46ad-9fe1-645424cf8653-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 1,
+      "faces": [
+        {
+          "confidence": 0.9417,
+          "box": {
+            "x": 467.9506,
+            "y": 224.9506,
+            "width": 210.6373,
+            "height": 300.5688
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 530.9474,
+              "y": 339.0997
+            },
+            "rightEye": {
+              "x": 633.354,
+              "y": 344.337
+            },
+            "nose": {
+              "x": 584.889,
+              "y": 400.5659
+            },
+            "mouthLeft": {
+              "x": 528.4639,
+              "y": 444.4281
+            },
+            "mouthRight": {
+              "x": 624.2422,
+              "y": 450.0318
+            }
+          },
+          "smileRatio": 0.9357,
+          "turnedFaceRatio": 0.5745,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "333aa72c-ad8f-46ad-9fe1-645424cf8653-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 1,
+      "faces": [
+        {
+          "confidence": 0.9469,
+          "box": {
+            "x": 465.3015,
+            "y": 212.4458,
+            "width": 209.4809,
+            "height": 298.6668
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 531.9533,
+              "y": 323.8349
+            },
+            "rightEye": {
+              "x": 631.5394,
+              "y": 331.9525
+            },
+            "nose": {
+              "x": 586.0966,
+              "y": 385.5599
+            },
+            "mouthLeft": {
+              "x": 527.3235,
+              "y": 430.4844
+            },
+            "mouthRight": {
+              "x": 619.9226,
+              "y": 437.7836
+            }
+          },
+          "smileRatio": 0.9296,
+          "turnedFaceRatio": 0.5788,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "333aa72c-ad8f-46ad-9fe1-645424cf8653-3.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 1,
+      "faces": [
+        {
+          "confidence": 0.9419,
+          "box": {
+            "x": 438.4286,
+            "y": 217.4861,
+            "width": 227.0717,
+            "height": 319.9777
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 503.3572,
+              "y": 338.7478
+            },
+            "rightEye": {
+              "x": 615.7051,
+              "y": 337.6635
+            },
+            "nose": {
+              "x": 561.0355,
+              "y": 403.1733
+            },
+            "mouthLeft": {
+              "x": 509.5105,
+              "y": 449.6772
+            },
+            "mouthRight": {
+              "x": 612.7116,
+              "y": 449.1369
+            }
+          },
+          "smileRatio": 0.9186,
+          "turnedFaceRatio": 0.5784,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "430683d5-2859-4a02-b6ac-e77f8d0d3baf-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 3,
+      "faces": [
+        {
+          "confidence": 0.9303,
+          "box": {
+            "x": 474.4042,
+            "y": 158.7232,
+            "width": 119.3529,
+            "height": 157.5517
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 504.3778,
+              "y": 220.2109
+            },
+            "rightEye": {
+              "x": 563.3856,
+              "y": 221.5724
+            },
+            "nose": {
+              "x": 533.6992,
+              "y": 250.6569
+            },
+            "mouthLeft": {
+              "x": 509.1347,
+              "y": 272.5238
+            },
+            "mouthRight": {
+              "x": 556.5714,
+              "y": 274.2382
+            }
+          },
+          "smileRatio": 0.8042,
+          "turnedFaceRatio": 0.5043,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.8999,
+          "box": {
+            "x": 206.978,
+            "y": 155.7496,
+            "width": 151.8436,
+            "height": 182.6311
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 272.0356,
+              "y": 214.7031
+            },
+            "rightEye": {
+              "x": 337.2324,
+              "y": 218.7784
+            },
+            "nose": {
+              "x": 312.9681,
+              "y": 251.2528
+            },
+            "mouthLeft": {
+              "x": 268.4514,
+              "y": 281.0373
+            },
+            "mouthRight": {
+              "x": 323.7813,
+              "y": 285.9917
+            }
+          },
+          "smileRatio": 0.8504,
+          "turnedFaceRatio": 0.5435,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.8939,
+          "box": {
+            "x": 696.0777,
+            "y": 158.2731,
+            "width": 165.1082,
+            "height": 180.5479
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 743.7932,
+              "y": 218.4845
+            },
+            "rightEye": {
+              "x": 805.4366,
+              "y": 216.0033
+            },
+            "nose": {
+              "x": 779.4041,
+              "y": 252.905
+            },
+            "mouthLeft": {
+              "x": 759.2865,
+              "y": 282.8559
+            },
+            "mouthRight": {
+              "x": 811.5018,
+              "y": 283.2975
+            }
+          },
+          "smileRatio": 0.8464,
+          "turnedFaceRatio": 0.5832,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "430683d5-2859-4a02-b6ac-e77f8d0d3baf-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 3,
+      "faces": [
+        {
+          "confidence": 0.9366,
+          "box": {
+            "x": 466.1915,
+            "y": 151.2301,
+            "width": 116.535,
+            "height": 153.7444
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 505.4067,
+              "y": 215.5749
+            },
+            "rightEye": {
+              "x": 556.2498,
+              "y": 214.175
+            },
+            "nose": {
+              "x": 538.7339,
+              "y": 244.1286
+            },
+            "mouthLeft": {
+              "x": 512.5106,
+              "y": 263.4185
+            },
+            "mouthRight": {
+              "x": 555.7407,
+              "y": 262.9109
+            }
+          },
+          "smileRatio": 0.85,
+          "turnedFaceRatio": 0.5958,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9301,
+          "box": {
+            "x": 697.8234,
+            "y": 154.5999,
+            "width": 164.8824,
+            "height": 204.0299
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 751.9207,
+              "y": 217.3863
+            },
+            "rightEye": {
+              "x": 827.9496,
+              "y": 218.9509
+            },
+            "nose": {
+              "x": 793.399,
+              "y": 259.0677
+            },
+            "mouthLeft": {
+              "x": 751.3128,
+              "y": 294.1524
+            },
+            "mouthRight": {
+              "x": 817.1377,
+              "y": 295.8198
+            }
+          },
+          "smileRatio": 0.8659,
+          "turnedFaceRatio": 0.5398,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9143,
+          "box": {
+            "x": 282.9032,
+            "y": 188.5347,
+            "width": 143.4014,
+            "height": 168.3396
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 334.3736,
+              "y": 242.7549
+            },
+            "rightEye": {
+              "x": 391.7108,
+              "y": 242.2021
+            },
+            "nose": {
+              "x": 368.4755,
+              "y": 276.5092
+            },
+            "mouthLeft": {
+              "x": 339.2533,
+              "y": 304.6942
+            },
+            "mouthRight": {
+              "x": 390.2125,
+              "y": 305.4111
+            }
+          },
+          "smileRatio": 0.8888,
+          "turnedFaceRatio": 0.601,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "430683d5-2859-4a02-b6ac-e77f8d0d3baf-3.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 3,
+      "faces": [
+        {
+          "confidence": 0.9174,
+          "box": {
+            "x": 717.2433,
+            "y": 162.9502,
+            "width": 130.1321,
+            "height": 168.4638
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 764.2336,
+              "y": 224.5081
+            },
+            "rightEye": {
+              "x": 818.5967,
+              "y": 224.1428
+            },
+            "nose": {
+              "x": 800.7946,
+              "y": 255.7344
+            },
+            "mouthLeft": {
+              "x": 769.2876,
+              "y": 289.6598
+            },
+            "mouthRight": {
+              "x": 815.2305,
+              "y": 285.4107
+            }
+          },
+          "smileRatio": 0.8487,
+          "turnedFaceRatio": 0.603,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9173,
+          "box": {
+            "x": 470.202,
+            "y": 182.2991,
+            "width": 106.6062,
+            "height": 136.2134
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 507.1389,
+              "y": 233.3543
+            },
+            "rightEye": {
+              "x": 554.8563,
+              "y": 231.853
+            },
+            "nose": {
+              "x": 539.6029,
+              "y": 258.8792
+            },
+            "mouthLeft": {
+              "x": 515.2386,
+              "y": 281.8737
+            },
+            "mouthRight": {
+              "x": 556.0137,
+              "y": 279.8917
+            }
+          },
+          "smileRatio": 0.8551,
+          "turnedFaceRatio": 0.5791,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9128,
+          "box": {
+            "x": 281.8487,
+            "y": 208.1446,
+            "width": 130.1634,
+            "height": 162.1489
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 326.8937,
+              "y": 264.7579
+            },
+            "rightEye": {
+              "x": 383.5691,
+              "y": 264.6274
+            },
+            "nose": {
+              "x": 362.5216,
+              "y": 296.4298
+            },
+            "mouthLeft": {
+              "x": 333.4236,
+              "y": 326.4523
+            },
+            "mouthRight": {
+              "x": 381.6296,
+              "y": 325.5824
+            }
+          },
+          "smileRatio": 0.8507,
+          "turnedFaceRatio": 0.5746,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "459da46d-6041-4459-a6c4-27a085faa421-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 5,
+      "faces": [
+        {
+          "confidence": 0.9343,
+          "box": {
+            "x": 585.0187,
+            "y": 319.0909,
+            "width": 132.5512,
+            "height": 174.3858
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 612.2117,
+              "y": 383.7062
+            },
+            "rightEye": {
+              "x": 675.5383,
+              "y": 385.962
+            },
+            "nose": {
+              "x": 636.2244,
+              "y": 420.3571
+            },
+            "mouthLeft": {
+              "x": 612.2432,
+              "y": 442.2863
+            },
+            "mouthRight": {
+              "x": 667.2632,
+              "y": 447.4763
+            }
+          },
+          "smileRatio": 0.8721,
+          "turnedFaceRatio": 0.5734,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9141,
+          "box": {
+            "x": 777.5817,
+            "y": 179.0403,
+            "width": 95.5759,
+            "height": 123.2363
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 790.0974,
+              "y": 224.1878
+            },
+            "rightEye": {
+              "x": 832.0905,
+              "y": 223.0975
+            },
+            "nose": {
+              "x": 801.9653,
+              "y": 246.6136
+            },
+            "mouthLeft": {
+              "x": 797.3371,
+              "y": 270.9952
+            },
+            "mouthRight": {
+              "x": 830.9973,
+              "y": 268.3893
+            }
+          },
+          "smileRatio": 0.8037,
+          "turnedFaceRatio": 0.5884,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9065,
+          "box": {
+            "x": 585.2454,
+            "y": 169.7364,
+            "width": 82.6053,
+            "height": 100.6345
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 605.93,
+              "y": 206.8747
+            },
+            "rightEye": {
+              "x": 641.3081,
+              "y": 204.647
+            },
+            "nose": {
+              "x": 626.3002,
+              "y": 223.9696
+            },
+            "mouthLeft": {
+              "x": 615.1073,
+              "y": 243.0225
+            },
+            "mouthRight": {
+              "x": 645.188,
+              "y": 241.0435
+            }
+          },
+          "smileRatio": 0.8504,
+          "turnedFaceRatio": 0.5192,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.905,
+          "box": {
+            "x": 303.0446,
+            "y": 100.3289,
+            "width": 139.9906,
+            "height": 166.5868
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 370.7418,
+              "y": 165.6512
+            },
+            "rightEye": {
+              "x": 417.8613,
+              "y": 167.0058
+            },
+            "nose": {
+              "x": 404.6618,
+              "y": 203.2763
+            },
+            "mouthLeft": {
+              "x": 362.9041,
+              "y": 226.6529
+            },
+            "mouthRight": {
+              "x": 399.3444,
+              "y": 231.5488
+            }
+          },
+          "smileRatio": 0.78,
+          "turnedFaceRatio": 0.814,
+          "usableForScoring": false,
+          "verdictAtConfiguredThreshold": "naughty"
+        },
+        {
+          "confidence": 0.9043,
+          "box": {
+            "x": 901.1943,
+            "y": 103.5909,
+            "width": 201.467,
+            "height": 236.2964
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 942.7219,
+              "y": 196.5071
+            },
+            "rightEye": {
+              "x": 1029.887,
+              "y": 200.9846
+            },
+            "nose": {
+              "x": 967.6992,
+              "y": 243.9014
+            },
+            "mouthLeft": {
+              "x": 947.4,
+              "y": 282.6722
+            },
+            "mouthRight": {
+              "x": 1018.454,
+              "y": 287.4742
+            }
+          },
+          "smileRatio": 0.8159,
+          "turnedFaceRatio": 0.5596,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "459da46d-6041-4459-a6c4-27a085faa421-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 5,
+      "faces": [
+        {
+          "confidence": 0.9227,
+          "box": {
+            "x": 602.2343,
+            "y": 144.9308,
+            "width": 89.9725,
+            "height": 113.2788
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 630.02,
+              "y": 188.9235
+            },
+            "rightEye": {
+              "x": 670.3673,
+              "y": 188.8678
+            },
+            "nose": {
+              "x": 651.7297,
+              "y": 210.6673
+            },
+            "mouthLeft": {
+              "x": 633.442,
+              "y": 227.4419
+            },
+            "mouthRight": {
+              "x": 668.5137,
+              "y": 229.3609
+            }
+          },
+          "smileRatio": 0.8705,
+          "turnedFaceRatio": 0.5409,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9219,
+          "box": {
+            "x": 555.9714,
+            "y": 344.0686,
+            "width": 136.1168,
+            "height": 172.9262
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 586.3586,
+              "y": 406.5546
+            },
+            "rightEye": {
+              "x": 642.5372,
+              "y": 405.0974
+            },
+            "nose": {
+              "x": 611.8813,
+              "y": 438.6646
+            },
+            "mouthLeft": {
+              "x": 594.6109,
+              "y": 468.4628
+            },
+            "mouthRight": {
+              "x": 644.0648,
+              "y": 467.0799
+            }
+          },
+          "smileRatio": 0.8803,
+          "turnedFaceRatio": 0.5861,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9043,
+          "box": {
+            "x": 760.1526,
+            "y": 171.0277,
+            "width": 109.7821,
+            "height": 135.5115
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 787.2691,
+              "y": 217.5203
+            },
+            "rightEye": {
+              "x": 829.5789,
+              "y": 216.6573
+            },
+            "nose": {
+              "x": 807.0319,
+              "y": 245.2329
+            },
+            "mouthLeft": {
+              "x": 794.0557,
+              "y": 265.5985
+            },
+            "mouthRight": {
+              "x": 831.0197,
+              "y": 267.7748
+            }
+          },
+          "smileRatio": 0.875,
+          "turnedFaceRatio": 0.6659,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9027,
+          "box": {
+            "x": 917.6817,
+            "y": 69.8958,
+            "width": 184.4602,
+            "height": 260.8426
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 939.3995,
+              "y": 165.1723
+            },
+            "rightEye": {
+              "x": 1030.4539,
+              "y": 162.4715
+            },
+            "nose": {
+              "x": 962.6849,
+              "y": 219.1405
+            },
+            "mouthLeft": {
+              "x": 958.6968,
+              "y": 272.068
+            },
+            "mouthRight": {
+              "x": 1028.8547,
+              "y": 268.1846
+            }
+          },
+          "smileRatio": 0.7713,
+          "turnedFaceRatio": 0.6545,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "naughty"
+        },
+        {
+          "confidence": 0.8955,
+          "box": {
+            "x": 302.2049,
+            "y": 114.0793,
+            "width": 134.6091,
+            "height": 160.9633
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 377.2169,
+              "y": 168.3982
+            },
+            "rightEye": {
+              "x": 422.4848,
+              "y": 168.7468
+            },
+            "nose": {
+              "x": 414.8525,
+              "y": 202.272
+            },
+            "mouthLeft": {
+              "x": 368.5457,
+              "y": 229.1355
+            },
+            "mouthRight": {
+              "x": 406.1346,
+              "y": 235.001
+            }
+          },
+          "smileRatio": 0.8404,
+          "turnedFaceRatio": 0.8149,
+          "usableForScoring": false,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "459da46d-6041-4459-a6c4-27a085faa421-3.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 5,
+      "faces": [
+        {
+          "confidence": 0.9242,
+          "box": {
+            "x": 615.9924,
+            "y": 149.2163,
+            "width": 81.2177,
+            "height": 110.8705
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 636.9365,
+              "y": 187.2517
+            },
+            "rightEye": {
+              "x": 679.7813,
+              "y": 188.5737
+            },
+            "nose": {
+              "x": 657.6063,
+              "y": 208.4164
+            },
+            "mouthLeft": {
+              "x": 636.5569,
+              "y": 228.034
+            },
+            "mouthRight": {
+              "x": 673.863,
+              "y": 228.2269
+            }
+          },
+          "smileRatio": 0.8703,
+          "turnedFaceRatio": 0.4787,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9228,
+          "box": {
+            "x": 755.5578,
+            "y": 176.1957,
+            "width": 97.9865,
+            "height": 128.6438
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 772.4923,
+              "y": 228.0591
+            },
+            "rightEye": {
+              "x": 809.9686,
+              "y": 227.8552
+            },
+            "nose": {
+              "x": 783.1031,
+              "y": 253.5367
+            },
+            "mouthLeft": {
+              "x": 777.9332,
+              "y": 270.766
+            },
+            "mouthRight": {
+              "x": 810.7786,
+              "y": 272.7294
+            }
+          },
+          "smileRatio": 0.878,
+          "turnedFaceRatio": 0.7162,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9193,
+          "box": {
+            "x": 570.2094,
+            "y": 338.3774,
+            "width": 132.6511,
+            "height": 172.972
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 606.8927,
+              "y": 401.9818
+            },
+            "rightEye": {
+              "x": 666.8997,
+              "y": 403.2459
+            },
+            "nose": {
+              "x": 634.8748,
+              "y": 436.56
+            },
+            "mouthLeft": {
+              "x": 607.8089,
+              "y": 462.8534
+            },
+            "mouthRight": {
+              "x": 656.5652,
+              "y": 464.4095
+            }
+          },
+          "smileRatio": 0.8127,
+          "turnedFaceRatio": 0.5666,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9191,
+          "box": {
+            "x": 282.9086,
+            "y": 100.7738,
+            "width": 151.942,
+            "height": 167.0262
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 347.8241,
+              "y": 158.335
+            },
+            "rightEye": {
+              "x": 406.829,
+              "y": 158.7598
+            },
+            "nose": {
+              "x": 387.6288,
+              "y": 193.8076
+            },
+            "mouthLeft": {
+              "x": 346.5897,
+              "y": 220.2072
+            },
+            "mouthRight": {
+              "x": 398.4397,
+              "y": 222.3702
+            }
+          },
+          "smileRatio": 0.8795,
+          "turnedFaceRatio": 0.6225,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9115,
+          "box": {
+            "x": 895.9113,
+            "y": 103.559,
+            "width": 195.5465,
+            "height": 229.119
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 952.8183,
+              "y": 191.5848
+            },
+            "rightEye": {
+              "x": 1043.5267,
+              "y": 192.0531
+            },
+            "nose": {
+              "x": 999.4139,
+              "y": 234.6943
+            },
+            "mouthLeft": {
+              "x": 959.3113,
+              "y": 273.9072
+            },
+            "mouthRight": {
+              "x": 1032.3893,
+              "y": 275.2288
+            }
+          },
+          "smileRatio": 0.8058,
+          "turnedFaceRatio": 0.4729,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "4aee4a4c-5445-4d15-8d05-e2c09dde42db-1 (1).jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 2,
+      "faces": [
+        {
+          "confidence": 0.9138,
+          "box": {
+            "x": 688.1834,
+            "y": 199.379,
+            "width": 138.8081,
+            "height": 179.4451
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 740.874,
+              "y": 260.7203
+            },
+            "rightEye": {
+              "x": 798.4788,
+              "y": 261.1658
+            },
+            "nose": {
+              "x": 776.0242,
+              "y": 296.6013
+            },
+            "mouthLeft": {
+              "x": 741.8512,
+              "y": 330.9698
+            },
+            "mouthRight": {
+              "x": 789.6846,
+              "y": 330.0043
+            }
+          },
+          "smileRatio": 0.8305,
+          "turnedFaceRatio": 0.6287,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.894,
+          "box": {
+            "x": 460.9187,
+            "y": 248.153,
+            "width": 127.4335,
+            "height": 142.9275
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 495.8501,
+              "y": 297.3831
+            },
+            "rightEye": {
+              "x": 549.2121,
+              "y": 295.6727
+            },
+            "nose": {
+              "x": 521.8746,
+              "y": 322.1552
+            },
+            "mouthLeft": {
+              "x": 502.5603,
+              "y": 348.2728
+            },
+            "mouthRight": {
+              "x": 549.0654,
+              "y": 346.4344
+            }
+          },
+          "smileRatio": 0.8717,
+          "turnedFaceRatio": 0.4802,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "4aee4a4c-5445-4d15-8d05-e2c09dde42db-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 2,
+      "faces": [
+        {
+          "confidence": 0.9138,
+          "box": {
+            "x": 688.1834,
+            "y": 199.379,
+            "width": 138.8081,
+            "height": 179.4451
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 740.874,
+              "y": 260.7203
+            },
+            "rightEye": {
+              "x": 798.4788,
+              "y": 261.1658
+            },
+            "nose": {
+              "x": 776.0242,
+              "y": 296.6013
+            },
+            "mouthLeft": {
+              "x": 741.8512,
+              "y": 330.9698
+            },
+            "mouthRight": {
+              "x": 789.6846,
+              "y": 330.0043
+            }
+          },
+          "smileRatio": 0.8305,
+          "turnedFaceRatio": 0.6287,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.894,
+          "box": {
+            "x": 460.9187,
+            "y": 248.153,
+            "width": 127.4335,
+            "height": 142.9275
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 495.8501,
+              "y": 297.3831
+            },
+            "rightEye": {
+              "x": 549.2121,
+              "y": 295.6727
+            },
+            "nose": {
+              "x": 521.8746,
+              "y": 322.1552
+            },
+            "mouthLeft": {
+              "x": 502.5603,
+              "y": 348.2728
+            },
+            "mouthRight": {
+              "x": 549.0654,
+              "y": 346.4344
+            }
+          },
+          "smileRatio": 0.8717,
+          "turnedFaceRatio": 0.4802,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "4aee4a4c-5445-4d15-8d05-e2c09dde42db-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 1,
+      "faces": [
+        {
+          "confidence": 0.9103,
+          "box": {
+            "x": 656.8764,
+            "y": 235.4905,
+            "width": 133.7851,
+            "height": 150.5844
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 683.6326,
+              "y": 284.1606
+            },
+            "rightEye": {
+              "x": 737.3103,
+              "y": 283.6137
+            },
+            "nose": {
+              "x": 700.5364,
+              "y": 311.5353
+            },
+            "mouthLeft": {
+              "x": 689.7316,
+              "y": 340.8592
+            },
+            "mouthRight": {
+              "x": 736.0833,
+              "y": 341.6721
+            }
+          },
+          "smileRatio": 0.8636,
+          "turnedFaceRatio": 0.5473,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "4aee4a4c-5445-4d15-8d05-e2c09dde42db-3.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 2,
+      "faces": [
+        {
+          "confidence": 0.9101,
+          "box": {
+            "x": 597.9415,
+            "y": 378.5693,
+            "width": 148.7106,
+            "height": 190.3817
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 634.1016,
+              "y": 442.5731
+            },
+            "rightEye": {
+              "x": 693.6105,
+              "y": 442.2665
+            },
+            "nose": {
+              "x": 660.5608,
+              "y": 480.167
+            },
+            "mouthLeft": {
+              "x": 641.4347,
+              "y": 513.9551
+            },
+            "mouthRight": {
+              "x": 694.334,
+              "y": 514.3795
+            }
+          },
+          "smileRatio": 0.8889,
+          "turnedFaceRatio": 0.6367,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.8895,
+          "box": {
+            "x": 617.91,
+            "y": 146.1299,
+            "width": 148.3098,
+            "height": 160.5497
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 669.0777,
+              "y": 206.6514
+            },
+            "rightEye": {
+              "x": 732.7866,
+              "y": 207.1309
+            },
+            "nose": {
+              "x": 705.2874,
+              "y": 244.1662
+            },
+            "mouthLeft": {
+              "x": 671.0614,
+              "y": 263.0257
+            },
+            "mouthRight": {
+              "x": 723.2874,
+              "y": 269.692
+            }
+          },
+          "smileRatio": 0.8264,
+          "turnedFaceRatio": 0.589,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "649c534e-b60a-42c9-ba86-f9792707419a-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 3,
+      "faces": [
+        {
+          "confidence": 0.9323,
+          "box": {
+            "x": 587.8408,
+            "y": 119.4712,
+            "width": 99.0189,
+            "height": 124.9698
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 615.4918,
+              "y": 155.0845
+            },
+            "rightEye": {
+              "x": 661.0559,
+              "y": 157.1784
+            },
+            "nose": {
+              "x": 638.17,
+              "y": 179.7638
+            },
+            "mouthLeft": {
+              "x": 615.566,
+              "y": 200.4281
+            },
+            "mouthRight": {
+              "x": 657.048,
+              "y": 205.1011
+            }
+          },
+          "smileRatio": 0.9152,
+          "turnedFaceRatio": 0.5181,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9167,
+          "box": {
+            "x": 223.2703,
+            "y": 154.1761,
+            "width": 216.4019,
+            "height": 278.2568
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 304.7787,
+              "y": 260.3058
+            },
+            "rightEye": {
+              "x": 396.2192,
+              "y": 267.2819
+            },
+            "nose": {
+              "x": 363.5829,
+              "y": 315.732
+            },
+            "mouthLeft": {
+              "x": 304.8878,
+              "y": 355.7847
+            },
+            "mouthRight": {
+              "x": 383.3897,
+              "y": 362.8587
+            }
+          },
+          "smileRatio": 0.8595,
+          "turnedFaceRatio": 0.584,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.8889,
+          "box": {
+            "x": 782.6631,
+            "y": 145.324,
+            "width": 152.9752,
+            "height": 248.5372
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 835.6873,
+              "y": 252.4236
+            },
+            "rightEye": {
+              "x": 902.5869,
+              "y": 256.6259
+            },
+            "nose": {
+              "x": 875.5971,
+              "y": 300.7095
+            },
+            "mouthLeft": {
+              "x": 836.4036,
+              "y": 331.7115
+            },
+            "mouthRight": {
+              "x": 890.4885,
+              "y": 336.4518
+            }
+          },
+          "smileRatio": 0.81,
+          "turnedFaceRatio": 0.6957,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "649c534e-b60a-42c9-ba86-f9792707419a-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 3,
+      "faces": [
+        {
+          "confidence": 0.9221,
+          "box": {
+            "x": 199.5869,
+            "y": 114.1285,
+            "width": 241.6093,
+            "height": 318.3965
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 316.5422,
+              "y": 230.2416
+            },
+            "rightEye": {
+              "x": 409.8377,
+              "y": 246.4878
+            },
+            "nose": {
+              "x": 375.9367,
+              "y": 308.704
+            },
+            "mouthLeft": {
+              "x": 299.0291,
+              "y": 344.9172
+            },
+            "mouthRight": {
+              "x": 377.4854,
+              "y": 358.8762
+            }
+          },
+          "smileRatio": 0.8415,
+          "turnedFaceRatio": 0.7549,
+          "usableForScoring": false,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9132,
+          "box": {
+            "x": 539.8854,
+            "y": 142.586,
+            "width": 98.4361,
+            "height": 118.5869
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 568.6062,
+              "y": 180.9433
+            },
+            "rightEye": {
+              "x": 612.0101,
+              "y": 179.6078
+            },
+            "nose": {
+              "x": 592.5287,
+              "y": 203.2863
+            },
+            "mouthLeft": {
+              "x": 574.1443,
+              "y": 222.4627
+            },
+            "mouthRight": {
+              "x": 610.7224,
+              "y": 225.0888
+            }
+          },
+          "smileRatio": 0.8445,
+          "turnedFaceRatio": 0.5324,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.897,
+          "box": {
+            "x": 793.5003,
+            "y": 95.5336,
+            "width": 166.4298,
+            "height": 253.8875
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 849.4462,
+              "y": 188.5438
+            },
+            "rightEye": {
+              "x": 928.585,
+              "y": 191.1487
+            },
+            "nose": {
+              "x": 893.5007,
+              "y": 237.7011
+            },
+            "mouthLeft": {
+              "x": 849.2494,
+              "y": 278.7206
+            },
+            "mouthRight": {
+              "x": 914.9478,
+              "y": 280.3186
+            }
+          },
+          "smileRatio": 0.83,
+          "turnedFaceRatio": 0.607,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "649c534e-b60a-42c9-ba86-f9792707419a-3.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 3,
+      "faces": [
+        {
+          "confidence": 0.9252,
+          "box": {
+            "x": 184.2112,
+            "y": 127.2791,
+            "width": 227.3986,
+            "height": 295.4855
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 272.1409,
+              "y": 233.773
+            },
+            "rightEye": {
+              "x": 374.0774,
+              "y": 240.472
+            },
+            "nose": {
+              "x": 335.2641,
+              "y": 291.6195
+            },
+            "mouthLeft": {
+              "x": 271.6282,
+              "y": 338.958
+            },
+            "mouthRight": {
+              "x": 360.7542,
+              "y": 343.2618
+            }
+          },
+          "smileRatio": 0.8735,
+          "turnedFaceRatio": 0.5466,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.925,
+          "box": {
+            "x": 541.006,
+            "y": 126.9084,
+            "width": 99.7587,
+            "height": 123.3705
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 567.008,
+              "y": 167.2858
+            },
+            "rightEye": {
+              "x": 614.1647,
+              "y": 167.1028
+            },
+            "nose": {
+              "x": 591.3215,
+              "y": 189.8288
+            },
+            "mouthLeft": {
+              "x": 570.3877,
+              "y": 211.9059
+            },
+            "mouthRight": {
+              "x": 611.0411,
+              "y": 211.9157
+            }
+          },
+          "smileRatio": 0.8621,
+          "turnedFaceRatio": 0.4802,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.8693,
+          "box": {
+            "x": 738.7326,
+            "y": 114.578,
+            "width": 158.0603,
+            "height": 215.9186
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 783.8237,
+              "y": 188.4342
+            },
+            "rightEye": {
+              "x": 856.5167,
+              "y": 191.0889
+            },
+            "nose": {
+              "x": 822.7269,
+              "y": 232.4054
+            },
+            "mouthLeft": {
+              "x": 788.7103,
+              "y": 269.2863
+            },
+            "mouthRight": {
+              "x": 845.9083,
+              "y": 271.079
+            }
+          },
+          "smileRatio": 0.7867,
+          "turnedFaceRatio": 0.5873,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "naughty"
+        }
+      ]
+    },
+    {
+      "file": "89d3b047-9a4a-4fe0-8cd7-d3be970de65d-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 1,
+      "faces": [
+        {
+          "confidence": 0.922,
+          "box": {
+            "x": 578.8267,
+            "y": 164.4543,
+            "width": 81.0335,
+            "height": 100.0183
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 600.6859,
+              "y": 198.9328
+            },
+            "rightEye": {
+              "x": 638.6909,
+              "y": 197.5461
+            },
+            "nose": {
+              "x": 621.4335,
+              "y": 217.1567
+            },
+            "mouthLeft": {
+              "x": 605.6246,
+              "y": 232.2662
+            },
+            "mouthRight": {
+              "x": 637.4735,
+              "y": 234.7313
+            }
+          },
+          "smileRatio": 0.84,
+          "turnedFaceRatio": 0.4995,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "89d3b047-9a4a-4fe0-8cd7-d3be970de65d-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 1,
+      "faces": [
+        {
+          "confidence": 0.9216,
+          "box": {
+            "x": 571.1484,
+            "y": 170.2587,
+            "width": 81.222,
+            "height": 102.8189
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 595.5951,
+              "y": 206.8134
+            },
+            "rightEye": {
+              "x": 631.088,
+              "y": 204.5669
+            },
+            "nose": {
+              "x": 615.5653,
+              "y": 225.0804
+            },
+            "mouthLeft": {
+              "x": 599.4642,
+              "y": 245.3086
+            },
+            "mouthRight": {
+              "x": 631.2148,
+              "y": 243.0859
+            }
+          },
+          "smileRatio": 0.895,
+          "turnedFaceRatio": 0.5488,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "89d3b047-9a4a-4fe0-8cd7-d3be970de65d-3.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 1,
+      "faces": [
+        {
+          "confidence": 0.9144,
+          "box": {
+            "x": 561.8931,
+            "y": 157.1872,
+            "width": 79.8519,
+            "height": 99.7785
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 588.9943,
+              "y": 193.4931
+            },
+            "rightEye": {
+              "x": 625.5576,
+              "y": 192.4011
+            },
+            "nose": {
+              "x": 613.0167,
+              "y": 212.5201
+            },
+            "mouthLeft": {
+              "x": 595.2162,
+              "y": 232.0803
+            },
+            "mouthRight": {
+              "x": 627.2195,
+              "y": 229.7594
+            }
+          },
+          "smileRatio": 0.8772,
+          "turnedFaceRatio": 0.5576,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "8b118731-eac6-4065-8f02-c616263fb575-1 (1).jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 2,
+      "faces": [
+        {
+          "confidence": 0.9324,
+          "box": {
+            "x": 452.3528,
+            "y": 197.7576,
+            "width": 138.3475,
+            "height": 184.1062
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 477.5574,
+              "y": 266.5842
+            },
+            "rightEye": {
+              "x": 540.1868,
+              "y": 265.8603
+            },
+            "nose": {
+              "x": 500.9839,
+              "y": 301.5565
+            },
+            "mouthLeft": {
+              "x": 484.4937,
+              "y": 331.3707
+            },
+            "mouthRight": {
+              "x": 540.3962,
+              "y": 330.2557
+            }
+          },
+          "smileRatio": 0.8927,
+          "turnedFaceRatio": 0.578,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.8974,
+          "box": {
+            "x": 736.469,
+            "y": 214.5236,
+            "width": 161.6434,
+            "height": 178.6199
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 797.902,
+              "y": 280.8621
+            },
+            "rightEye": {
+              "x": 863.8535,
+              "y": 276.3166
+            },
+            "nose": {
+              "x": 850.0892,
+              "y": 318.0457
+            },
+            "mouthLeft": {
+              "x": 818.0638,
+              "y": 346.5258
+            },
+            "mouthRight": {
+              "x": 870.9283,
+              "y": 347.3794
+            }
+          },
+          "smileRatio": 0.7998,
+          "turnedFaceRatio": 0.6638,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "naughty"
+        }
+      ]
+    },
+    {
+      "file": "8b118731-eac6-4065-8f02-c616263fb575-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 2,
+      "faces": [
+        {
+          "confidence": 0.9324,
+          "box": {
+            "x": 452.3528,
+            "y": 197.7576,
+            "width": 138.3475,
+            "height": 184.1062
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 477.5574,
+              "y": 266.5842
+            },
+            "rightEye": {
+              "x": 540.1868,
+              "y": 265.8603
+            },
+            "nose": {
+              "x": 500.9839,
+              "y": 301.5565
+            },
+            "mouthLeft": {
+              "x": 484.4937,
+              "y": 331.3707
+            },
+            "mouthRight": {
+              "x": 540.3962,
+              "y": 330.2557
+            }
+          },
+          "smileRatio": 0.8927,
+          "turnedFaceRatio": 0.578,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.8974,
+          "box": {
+            "x": 736.469,
+            "y": 214.5236,
+            "width": 161.6434,
+            "height": 178.6199
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 797.902,
+              "y": 280.8621
+            },
+            "rightEye": {
+              "x": 863.8535,
+              "y": 276.3166
+            },
+            "nose": {
+              "x": 850.0892,
+              "y": 318.0457
+            },
+            "mouthLeft": {
+              "x": 818.0638,
+              "y": 346.5258
+            },
+            "mouthRight": {
+              "x": 870.9283,
+              "y": 347.3794
+            }
+          },
+          "smileRatio": 0.7998,
+          "turnedFaceRatio": 0.6638,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "naughty"
+        }
+      ]
+    },
+    {
+      "file": "8b118731-eac6-4065-8f02-c616263fb575-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 2,
+      "faces": [
+        {
+          "confidence": 0.9176,
+          "box": {
+            "x": 735.7037,
+            "y": 154.5541,
+            "width": 157.1853,
+            "height": 192.4866
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 783.9169,
+              "y": 210.0545
+            },
+            "rightEye": {
+              "x": 851.6099,
+              "y": 210.2629
+            },
+            "nose": {
+              "x": 821.0588,
+              "y": 246.8768
+            },
+            "mouthLeft": {
+              "x": 789.9371,
+              "y": 288.1743
+            },
+            "mouthRight": {
+              "x": 849.8658,
+              "y": 284.2989
+            }
+          },
+          "smileRatio": 0.8871,
+          "turnedFaceRatio": 0.5446,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.8892,
+          "box": {
+            "x": 459.9991,
+            "y": 169.1694,
+            "width": 131.7556,
+            "height": 161.0507
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 493.7402,
+              "y": 228.4281
+            },
+            "rightEye": {
+              "x": 554.6724,
+              "y": 234.3491
+            },
+            "nose": {
+              "x": 519.6948,
+              "y": 265.8344
+            },
+            "mouthLeft": {
+              "x": 492.3149,
+              "y": 288.0811
+            },
+            "mouthRight": {
+              "x": 538.1013,
+              "y": 292.0609
+            }
+          },
+          "smileRatio": 0.7507,
+          "turnedFaceRatio": 0.5675,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "naughty"
+        }
+      ]
+    },
+    {
+      "file": "8b118731-eac6-4065-8f02-c616263fb575-3.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 2,
+      "faces": [
+        {
+          "confidence": 0.9249,
+          "box": {
+            "x": 467.6098,
+            "y": 186.2551,
+            "width": 128.6541,
+            "height": 152.3649
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 507.677,
+              "y": 234.7581
+            },
+            "rightEye": {
+              "x": 561.738,
+              "y": 237.2138
+            },
+            "nose": {
+              "x": 534.3328,
+              "y": 266.9437
+            },
+            "mouthLeft": {
+              "x": 506.1806,
+              "y": 292.4135
+            },
+            "mouthRight": {
+              "x": 551.2036,
+              "y": 296.4016
+            }
+          },
+          "smileRatio": 0.8352,
+          "turnedFaceRatio": 0.5721,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9136,
+          "box": {
+            "x": 714.3427,
+            "y": 191.045,
+            "width": 151.25,
+            "height": 177.0494
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 762.8958,
+              "y": 254.4348
+            },
+            "rightEye": {
+              "x": 831.6123,
+              "y": 256.6466
+            },
+            "nose": {
+              "x": 797.5107,
+              "y": 295.0472
+            },
+            "mouthLeft": {
+              "x": 757.3951,
+              "y": 319.3001
+            },
+            "mouthRight": {
+              "x": 814.1075,
+              "y": 324.3953
+            }
+          },
+          "smileRatio": 0.8282,
+          "turnedFaceRatio": 0.5746,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "915dd35d-e27a-4a21-b9d0-c7b9bfe54de7-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 1,
+      "faces": [
+        {
+          "confidence": 0.9363,
+          "box": {
+            "x": 454.1565,
+            "y": 131.3225,
+            "width": 143.4107,
+            "height": 200.3873
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 514.3228,
+              "y": 202.6264
+            },
+            "rightEye": {
+              "x": 578.5729,
+              "y": 203.1738
+            },
+            "nose": {
+              "x": 558.5381,
+              "y": 238.8405
+            },
+            "mouthLeft": {
+              "x": 518.5834,
+              "y": 274.489
+            },
+            "mouthRight": {
+              "x": 573.3727,
+              "y": 275.9206
+            }
+          },
+          "smileRatio": 0.853,
+          "turnedFaceRatio": 0.5902,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "915dd35d-e27a-4a21-b9d0-c7b9bfe54de7-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 1,
+      "faces": [
+        {
+          "confidence": 0.9345,
+          "box": {
+            "x": 537.9508,
+            "y": 154.4362,
+            "width": 184.636,
+            "height": 263.0809
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 592.6172,
+              "y": 265.2105
+            },
+            "rightEye": {
+              "x": 679.0926,
+              "y": 264.5309
+            },
+            "nose": {
+              "x": 641.2155,
+              "y": 319.5818
+            },
+            "mouthLeft": {
+              "x": 597.804,
+              "y": 349.3155
+            },
+            "mouthRight": {
+              "x": 669.8822,
+              "y": 349.6869
+            }
+          },
+          "smileRatio": 0.8335,
+          "turnedFaceRatio": 0.6357,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "915dd35d-e27a-4a21-b9d0-c7b9bfe54de7-3.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 1,
+      "faces": [
+        {
+          "confidence": 0.9343,
+          "box": {
+            "x": 565.6021,
+            "y": 252.2992,
+            "width": 128.3299,
+            "height": 176.6015
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 602.3358,
+              "y": 319.8452
+            },
+            "rightEye": {
+              "x": 665.5157,
+              "y": 319.385
+            },
+            "nose": {
+              "x": 632.7001,
+              "y": 354.6132
+            },
+            "mouthLeft": {
+              "x": 602.9212,
+              "y": 381.7923
+            },
+            "mouthRight": {
+              "x": 655.6623,
+              "y": 380.2916
+            }
+          },
+          "smileRatio": 0.8351,
+          "turnedFaceRatio": 0.5543,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "93a96c0b-89c9-4d92-a3d3-d47fb6b747e1-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 4,
+      "faces": [
+        {
+          "confidence": 0.9389,
+          "box": {
+            "x": 468.8526,
+            "y": 79.6758,
+            "width": 127.3931,
+            "height": 167.299
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 494.7862,
+              "y": 146.0441
+            },
+            "rightEye": {
+              "x": 556.5633,
+              "y": 146.7066
+            },
+            "nose": {
+              "x": 520.9147,
+              "y": 179.966
+            },
+            "mouthLeft": {
+              "x": 499.2893,
+              "y": 199.8904
+            },
+            "mouthRight": {
+              "x": 551.5743,
+              "y": 201.6158
+            }
+          },
+          "smileRatio": 0.8468,
+          "turnedFaceRatio": 0.5491,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9276,
+          "box": {
+            "x": 819.6136,
+            "y": 119.4832,
+            "width": 173.504,
+            "height": 206.1648
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 875.001,
+              "y": 199.1033
+            },
+            "rightEye": {
+              "x": 955.3065,
+              "y": 203.8079
+            },
+            "nose": {
+              "x": 912.3102,
+              "y": 244.1292
+            },
+            "mouthLeft": {
+              "x": 865.778,
+              "y": 266.6373
+            },
+            "mouthRight": {
+              "x": 932.7648,
+              "y": 272.4708
+            }
+          },
+          "smileRatio": 0.8359,
+          "turnedFaceRatio": 0.5317,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9248,
+          "box": {
+            "x": 608.769,
+            "y": 275.5262,
+            "width": 165.3534,
+            "height": 192.6129
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 646.0027,
+              "y": 347.1251
+            },
+            "rightEye": {
+              "x": 716.6432,
+              "y": 348.436
+            },
+            "nose": {
+              "x": 672.728,
+              "y": 388.2098
+            },
+            "mouthLeft": {
+              "x": 646.0986,
+              "y": 415.5008
+            },
+            "mouthRight": {
+              "x": 705.5851,
+              "y": 417.191
+            }
+          },
+          "smileRatio": 0.8423,
+          "turnedFaceRatio": 0.585,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9006,
+          "box": {
+            "x": 253.4747,
+            "y": 143.7118,
+            "width": 176.3248,
+            "height": 188.9602
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 310.5329,
+              "y": 212.7118
+            },
+            "rightEye": {
+              "x": 382.9651,
+              "y": 215.3363
+            },
+            "nose": {
+              "x": 348.3087,
+              "y": 258.178
+            },
+            "mouthLeft": {
+              "x": 310.3206,
+              "y": 284.7085
+            },
+            "mouthRight": {
+              "x": 368.7574,
+              "y": 287.41
+            }
+          },
+          "smileRatio": 0.8071,
+          "turnedFaceRatio": 0.6096,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "93a96c0b-89c9-4d92-a3d3-d47fb6b747e1-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 4,
+      "faces": [
+        {
+          "confidence": 0.9287,
+          "box": {
+            "x": 392.3669,
+            "y": 56.574,
+            "width": 141.334,
+            "height": 197.5358
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 438.5925,
+              "y": 136.4516
+            },
+            "rightEye": {
+              "x": 507.2294,
+              "y": 138.8857
+            },
+            "nose": {
+              "x": 475.4807,
+              "y": 175.7974
+            },
+            "mouthLeft": {
+              "x": 437.0391,
+              "y": 201.7894
+            },
+            "mouthRight": {
+              "x": 494.0187,
+              "y": 202.7509
+            }
+          },
+          "smileRatio": 0.8298,
+          "turnedFaceRatio": 0.5564,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9149,
+          "box": {
+            "x": 499.9161,
+            "y": 244.7409,
+            "width": 185.8761,
+            "height": 225.3723
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 554.6495,
+              "y": 318.7692
+            },
+            "rightEye": {
+              "x": 633.1362,
+              "y": 317.4992
+            },
+            "nose": {
+              "x": 596.0049,
+              "y": 362.8253
+            },
+            "mouthLeft": {
+              "x": 564.5798,
+              "y": 403.9213
+            },
+            "mouthRight": {
+              "x": 632.4457,
+              "y": 404.7784
+            }
+          },
+          "smileRatio": 0.8646,
+          "turnedFaceRatio": 0.57,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9066,
+          "box": {
+            "x": 772.5496,
+            "y": 100.5965,
+            "width": 158.1584,
+            "height": 182.4332
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 812.3821,
+              "y": 160.1878
+            },
+            "rightEye": {
+              "x": 883.1878,
+              "y": 158.8474
+            },
+            "nose": {
+              "x": 847.4445,
+              "y": 198.9511
+            },
+            "mouthLeft": {
+              "x": 823.0945,
+              "y": 230.5946
+            },
+            "mouthRight": {
+              "x": 882.5587,
+              "y": 230.413
+            }
+          },
+          "smileRatio": 0.8397,
+          "turnedFaceRatio": 0.5568,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9004,
+          "box": {
+            "x": 162.7073,
+            "y": 135.6307,
+            "width": 205.4177,
+            "height": 206.8006
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 238.727,
+              "y": 210.8033
+            },
+            "rightEye": {
+              "x": 319.4302,
+              "y": 213.7647
+            },
+            "nose": {
+              "x": 285.5962,
+              "y": 260.6902
+            },
+            "mouthLeft": {
+              "x": 235.3572,
+              "y": 284.7574
+            },
+            "mouthRight": {
+              "x": 304.3278,
+              "y": 291.2788
+            }
+          },
+          "smileRatio": 0.8579,
+          "turnedFaceRatio": 0.6048,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "93a96c0b-89c9-4d92-a3d3-d47fb6b747e1-3.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 4,
+      "faces": [
+        {
+          "confidence": 0.9412,
+          "box": {
+            "x": 612.6974,
+            "y": 221.4865,
+            "width": 167.3352,
+            "height": 210.1105
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 647.5984,
+              "y": 290.2662
+            },
+            "rightEye": {
+              "x": 729.6827,
+              "y": 292.449
+            },
+            "nose": {
+              "x": 677.0255,
+              "y": 333.8611
+            },
+            "mouthLeft": {
+              "x": 647.921,
+              "y": 365.4119
+            },
+            "mouthRight": {
+              "x": 716.9162,
+              "y": 371.676
+            }
+          },
+          "smileRatio": 0.8437,
+          "turnedFaceRatio": 0.5366,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9388,
+          "box": {
+            "x": 459.2489,
+            "y": 75.5417,
+            "width": 144.7643,
+            "height": 190.5111
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 500.3719,
+              "y": 157.2089
+            },
+            "rightEye": {
+              "x": 571.2927,
+              "y": 157.9684
+            },
+            "nose": {
+              "x": 538.4934,
+              "y": 194.7809
+            },
+            "mouthLeft": {
+              "x": 507.8968,
+              "y": 214.9959
+            },
+            "mouthRight": {
+              "x": 565.2878,
+              "y": 218.3434
+            }
+          },
+          "smileRatio": 0.8106,
+          "turnedFaceRatio": 0.5257,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9313,
+          "box": {
+            "x": 287.7332,
+            "y": 113.9006,
+            "width": 157.1703,
+            "height": 204.8755
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 341.7387,
+              "y": 184.5222
+            },
+            "rightEye": {
+              "x": 413.5455,
+              "y": 183.9507
+            },
+            "nose": {
+              "x": 387.635,
+              "y": 225.8628
+            },
+            "mouthLeft": {
+              "x": 349.1509,
+              "y": 259.8936
+            },
+            "mouthRight": {
+              "x": 414.5087,
+              "y": 259.5804
+            }
+          },
+          "smileRatio": 0.9102,
+          "turnedFaceRatio": 0.5962,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9312,
+          "box": {
+            "x": 874.7608,
+            "y": 88.1352,
+            "width": 156.1943,
+            "height": 186.9113
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 916.8409,
+              "y": 152.8943
+            },
+            "rightEye": {
+              "x": 991.2037,
+              "y": 150.3605
+            },
+            "nose": {
+              "x": 954.5505,
+              "y": 193.5772
+            },
+            "mouthLeft": {
+              "x": 921.4053,
+              "y": 220.7706
+            },
+            "mouthRight": {
+              "x": 987.3893,
+              "y": 222.6639
+            }
+          },
+          "smileRatio": 0.8872,
+          "turnedFaceRatio": 0.5638,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "a7180b67-6330-4df4-8288-080ac39813d3-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 0,
+      "faces": []
+    },
+    {
+      "file": "a7180b67-6330-4df4-8288-080ac39813d3-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 1,
+      "faces": [
+        {
+          "confidence": 0.8718,
+          "box": {
+            "x": 563.5383,
+            "y": 81.0396,
+            "width": 125.2952,
+            "height": 160.377
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 608.8891,
+              "y": 131.2379
+            },
+            "rightEye": {
+              "x": 664.6584,
+              "y": 128.2416
+            },
+            "nose": {
+              "x": 649.9193,
+              "y": 158.2024
+            },
+            "mouthLeft": {
+              "x": 621.1478,
+              "y": 192.4235
+            },
+            "mouthRight": {
+              "x": 668.7955,
+              "y": 190.8722
+            }
+          },
+          "smileRatio": 0.8536,
+          "turnedFaceRatio": 0.5614,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "a7180b67-6330-4df4-8288-080ac39813d3-3.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 0,
+      "faces": []
+    },
+    {
+      "file": "a80e8a0a-5e85-4fca-88c5-ac7e4e92bae0-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 5,
+      "faces": [
+        {
+          "confidence": 0.9362,
+          "box": {
+            "x": 941.5452,
+            "y": 189.519,
+            "width": 121.0306,
+            "height": 138.3028
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 977.5314,
+              "y": 238.8439
+            },
+            "rightEye": {
+              "x": 1032.7587,
+              "y": 237.8683
+            },
+            "nose": {
+              "x": 1007.4911,
+              "y": 266.9088
+            },
+            "mouthLeft": {
+              "x": 983.2925,
+              "y": 287.6737
+            },
+            "mouthRight": {
+              "x": 1030.7745,
+              "y": 288.25
+            }
+          },
+          "smileRatio": 0.8597,
+          "turnedFaceRatio": 0.5187,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9331,
+          "box": {
+            "x": 783.1779,
+            "y": 203.1579,
+            "width": 95.7255,
+            "height": 120.43
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 811.1653,
+              "y": 246.9383
+            },
+            "rightEye": {
+              "x": 852.1112,
+              "y": 245.3604
+            },
+            "nose": {
+              "x": 834.5446,
+              "y": 268.9094
+            },
+            "mouthLeft": {
+              "x": 816.5454,
+              "y": 285.9649
+            },
+            "mouthRight": {
+              "x": 853.335,
+              "y": 289.0482
+            }
+          },
+          "smileRatio": 0.901,
+          "turnedFaceRatio": 0.56,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.93,
+          "box": {
+            "x": 631.4449,
+            "y": 274.9341,
+            "width": 126.1641,
+            "height": 147.6629
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 665.2733,
+              "y": 329.6368
+            },
+            "rightEye": {
+              "x": 724.6094,
+              "y": 327.3955
+            },
+            "nose": {
+              "x": 699.0852,
+              "y": 357.5866
+            },
+            "mouthLeft": {
+              "x": 675.1233,
+              "y": 381.4366
+            },
+            "mouthRight": {
+              "x": 726.5939,
+              "y": 380.6168
+            }
+          },
+          "smileRatio": 0.8669,
+          "turnedFaceRatio": 0.4945,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9297,
+          "box": {
+            "x": 531.2614,
+            "y": 258.1414,
+            "width": 77.7436,
+            "height": 99.6329
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 552.3515,
+              "y": 289.9648
+            },
+            "rightEye": {
+              "x": 590.1464,
+              "y": 289.0406
+            },
+            "nose": {
+              "x": 572.4898,
+              "y": 310.5774
+            },
+            "mouthLeft": {
+              "x": 556.0208,
+              "y": 330.3533
+            },
+            "mouthRight": {
+              "x": 590.0023,
+              "y": 328.4236
+            }
+          },
+          "smileRatio": 0.9003,
+          "turnedFaceRatio": 0.5584,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9215,
+          "box": {
+            "x": 370.6082,
+            "y": 216.423,
+            "width": 129.2729,
+            "height": 147.1183
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 413.0034,
+              "y": 262.9731
+            },
+            "rightEye": {
+              "x": 470.1387,
+              "y": 263.1254
+            },
+            "nose": {
+              "x": 445.7691,
+              "y": 291.3961
+            },
+            "mouthLeft": {
+              "x": 416.9861,
+              "y": 318.861
+            },
+            "mouthRight": {
+              "x": 462.7471,
+              "y": 319.9273
+            }
+          },
+          "smileRatio": 0.8011,
+          "turnedFaceRatio": 0.5015,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "a80e8a0a-5e85-4fca-88c5-ac7e4e92bae0-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 5,
+      "faces": [
+        {
+          "confidence": 0.9372,
+          "box": {
+            "x": 339.6943,
+            "y": 225.2564,
+            "width": 116.3268,
+            "height": 134.2173
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 383.2039,
+              "y": 269.1709
+            },
+            "rightEye": {
+              "x": 430.3577,
+              "y": 269.1051
+            },
+            "nose": {
+              "x": 413.4321,
+              "y": 296.9427
+            },
+            "mouthLeft": {
+              "x": 384.2675,
+              "y": 320.5396
+            },
+            "mouthRight": {
+              "x": 424.5805,
+              "y": 319.8145
+            }
+          },
+          "smileRatio": 0.8551,
+          "turnedFaceRatio": 0.6063,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9316,
+          "box": {
+            "x": 951.913,
+            "y": 184.6371,
+            "width": 130.3491,
+            "height": 141.9624
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 993.1398,
+              "y": 235.8455
+            },
+            "rightEye": {
+              "x": 1046.9828,
+              "y": 233.8656
+            },
+            "nose": {
+              "x": 1025.4493,
+              "y": 263.2011
+            },
+            "mouthLeft": {
+              "x": 1001.0876,
+              "y": 285.2135
+            },
+            "mouthRight": {
+              "x": 1048.8551,
+              "y": 284.8298
+            }
+          },
+          "smileRatio": 0.8866,
+          "turnedFaceRatio": 0.5355,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9289,
+          "box": {
+            "x": 790.8884,
+            "y": 210.9241,
+            "width": 109.3055,
+            "height": 138.8316
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 836.9738,
+              "y": 267.3093
+            },
+            "rightEye": {
+              "x": 884.9308,
+              "y": 268.4395
+            },
+            "nose": {
+              "x": 870.0707,
+              "y": 295.8825
+            },
+            "mouthLeft": {
+              "x": 835.903,
+              "y": 320.4913
+            },
+            "mouthRight": {
+              "x": 873.7104,
+              "y": 317.935
+            }
+          },
+          "smileRatio": 0.7899,
+          "turnedFaceRatio": 0.614,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "naughty"
+        },
+        {
+          "confidence": 0.9278,
+          "box": {
+            "x": 617.315,
+            "y": 316.4453,
+            "width": 159.7211,
+            "height": 185.722
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 665.123,
+              "y": 372.4988
+            },
+            "rightEye": {
+              "x": 734.6157,
+              "y": 371.0875
+            },
+            "nose": {
+              "x": 705.4718,
+              "y": 410.0907
+            },
+            "mouthLeft": {
+              "x": 676.6931,
+              "y": 444.3158
+            },
+            "mouthRight": {
+              "x": 736.2442,
+              "y": 443.1726
+            }
+          },
+          "smileRatio": 0.8569,
+          "turnedFaceRatio": 0.5569,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9183,
+          "box": {
+            "x": 508.1577,
+            "y": 271.4589,
+            "width": 83.7087,
+            "height": 100.8228
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 528.2911,
+              "y": 303.6085
+            },
+            "rightEye": {
+              "x": 566.0774,
+              "y": 302.4461
+            },
+            "nose": {
+              "x": 545.9567,
+              "y": 323.0183
+            },
+            "mouthLeft": {
+              "x": 532.5189,
+              "y": 343.4629
+            },
+            "mouthRight": {
+              "x": 565.2596,
+              "y": 341.9623
+            }
+          },
+          "smileRatio": 0.867,
+          "turnedFaceRatio": 0.5298,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "a80e8a0a-5e85-4fca-88c5-ac7e4e92bae0-3.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 5,
+      "faces": [
+        {
+          "confidence": 0.9444,
+          "box": {
+            "x": 647.3917,
+            "y": 261.0519,
+            "width": 133.7812,
+            "height": 153.7479
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 685.4548,
+              "y": 313.5242
+            },
+            "rightEye": {
+              "x": 743.4377,
+              "y": 310.5629
+            },
+            "nose": {
+              "x": 717.3572,
+              "y": 344.6786
+            },
+            "mouthLeft": {
+              "x": 692.7634,
+              "y": 377.1661
+            },
+            "mouthRight": {
+              "x": 742.8344,
+              "y": 368.602
+            }
+          },
+          "smileRatio": 0.8749,
+          "turnedFaceRatio": 0.5643,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9358,
+          "box": {
+            "x": 961.5232,
+            "y": 186.6499,
+            "width": 136.3599,
+            "height": 145.6797
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 996.9504,
+              "y": 240.5237
+            },
+            "rightEye": {
+              "x": 1055.0615,
+              "y": 239.5526
+            },
+            "nose": {
+              "x": 1024.8309,
+              "y": 269.5646
+            },
+            "mouthLeft": {
+              "x": 1003.0015,
+              "y": 291.5652
+            },
+            "mouthRight": {
+              "x": 1052.4276,
+              "y": 290.8349
+            }
+          },
+          "smileRatio": 0.8505,
+          "turnedFaceRatio": 0.5084,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9341,
+          "box": {
+            "x": 795.188,
+            "y": 203.8872,
+            "width": 99.1871,
+            "height": 129.5298
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 825.421,
+              "y": 252.0573
+            },
+            "rightEye": {
+              "x": 868.4202,
+              "y": 251.1428
+            },
+            "nose": {
+              "x": 849.502,
+              "y": 275.7343
+            },
+            "mouthLeft": {
+              "x": 830.2209,
+              "y": 296.2698
+            },
+            "mouthRight": {
+              "x": 866.936,
+              "y": 295.6184
+            }
+          },
+          "smileRatio": 0.8538,
+          "turnedFaceRatio": 0.5643,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9269,
+          "box": {
+            "x": 325.9883,
+            "y": 223.837,
+            "width": 120.9788,
+            "height": 136.4223
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 366.2518,
+              "y": 267.8373
+            },
+            "rightEye": {
+              "x": 419.3448,
+              "y": 268.2621
+            },
+            "nose": {
+              "x": 395.4239,
+              "y": 294.993
+            },
+            "mouthLeft": {
+              "x": 367.2068,
+              "y": 317.73
+            },
+            "mouthRight": {
+              "x": 412.1765,
+              "y": 320.1451
+            }
+          },
+          "smileRatio": 0.8482,
+          "turnedFaceRatio": 0.5099,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9131,
+          "box": {
+            "x": 502.0963,
+            "y": 275.5368,
+            "width": 81.8395,
+            "height": 98.8404
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 524.7155,
+              "y": 309.7721
+            },
+            "rightEye": {
+              "x": 563.0701,
+              "y": 308.4828
+            },
+            "nose": {
+              "x": 546.1662,
+              "y": 329.8907
+            },
+            "mouthLeft": {
+              "x": 531.3736,
+              "y": 348.4401
+            },
+            "mouthRight": {
+              "x": 564.0985,
+              "y": 346.3956
+            }
+          },
+          "smileRatio": 0.8544,
+          "turnedFaceRatio": 0.5443,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "ae0c3835-7a7e-41bc-bcaa-ce9391ed3b66-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 2,
+      "faces": [
+        {
+          "confidence": 0.936,
+          "box": {
+            "x": 776.9258,
+            "y": 60.3891,
+            "width": 142.3978,
+            "height": 183.9854
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 809.2207,
+              "y": 133.5824
+            },
+            "rightEye": {
+              "x": 876.0048,
+              "y": 133.9242
+            },
+            "nose": {
+              "x": 839.3199,
+              "y": 169.2564
+            },
+            "mouthLeft": {
+              "x": 811.8886,
+              "y": 193.184
+            },
+            "mouthRight": {
+              "x": 869.6384,
+              "y": 194.3153
+            }
+          },
+          "smileRatio": 0.8649,
+          "turnedFaceRatio": 0.5339,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9061,
+          "box": {
+            "x": 542.0663,
+            "y": 195.2491,
+            "width": 86.4814,
+            "height": 109.3511
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 565.4186,
+              "y": 236.7733
+            },
+            "rightEye": {
+              "x": 605.3803,
+              "y": 236.9201
+            },
+            "nose": {
+              "x": 586.0063,
+              "y": 258.2503
+            },
+            "mouthLeft": {
+              "x": 571.1843,
+              "y": 276.5565
+            },
+            "mouthRight": {
+              "x": 603.2037,
+              "y": 275.757
+            }
+          },
+          "smileRatio": 0.8015,
+          "turnedFaceRatio": 0.5358,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "ae0c3835-7a7e-41bc-bcaa-ce9391ed3b66-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 2,
+      "faces": [
+        {
+          "confidence": 0.9299,
+          "box": {
+            "x": 737.495,
+            "y": 72.2185,
+            "width": 123.227,
+            "height": 153.2244
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 761.1234,
+              "y": 129.0826
+            },
+            "rightEye": {
+              "x": 821.6071,
+              "y": 127.5115
+            },
+            "nose": {
+              "x": 790.0344,
+              "y": 158.2976
+            },
+            "mouthLeft": {
+              "x": 770.6905,
+              "y": 185.4013
+            },
+            "mouthRight": {
+              "x": 821.9647,
+              "y": 181.1466
+            }
+          },
+          "smileRatio": 0.8504,
+          "turnedFaceRatio": 0.4963,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        },
+        {
+          "confidence": 0.9114,
+          "box": {
+            "x": 484.9132,
+            "y": 204.3783,
+            "width": 88.2523,
+            "height": 106.0312
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 504.7931,
+              "y": 243.3204
+            },
+            "rightEye": {
+              "x": 544.306,
+              "y": 241.9355
+            },
+            "nose": {
+              "x": 525.737,
+              "y": 262.6942
+            },
+            "mouthLeft": {
+              "x": 513.9141,
+              "y": 281.2323
+            },
+            "mouthRight": {
+              "x": 547.1793,
+              "y": 280.3642
+            }
+          },
+          "smileRatio": 0.8417,
+          "turnedFaceRatio": 0.5084,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "b225f25f-2e31-4058-88e3-0ec99dc8ffce-1.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 1,
+      "faces": [
+        {
+          "confidence": 0.885,
+          "box": {
+            "x": 706.9835,
+            "y": 200.0394,
+            "width": 101.2369,
+            "height": 113.2278
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 732.4521,
+              "y": 238.121
+            },
+            "rightEye": {
+              "x": 771.3519,
+              "y": 233.6623
+            },
+            "nose": {
+              "x": 755.2388,
+              "y": 257.4761
+            },
+            "mouthLeft": {
+              "x": 743.9978,
+              "y": 279.7554
+            },
+            "mouthRight": {
+              "x": 778.5613,
+              "y": 278.568
+            }
+          },
+          "smileRatio": 0.8833,
+          "turnedFaceRatio": 0.5578,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    },
+    {
+      "file": "b225f25f-2e31-4058-88e3-0ec99dc8ffce-2.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 1,
+      "faces": [
+        {
+          "confidence": 0.8844,
+          "box": {
+            "x": 734.7053,
+            "y": 197.4921,
+            "width": 94.6482,
+            "height": 111.4295
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 756.6852,
+              "y": 235.5757
+            },
+            "rightEye": {
+              "x": 798.8261,
+              "y": 233.5937
+            },
+            "nose": {
+              "x": 776.6968,
+              "y": 253.8648
+            },
+            "mouthLeft": {
+              "x": 763.2707,
+              "y": 275.5982
+            },
+            "mouthRight": {
+              "x": 796.6387,
+              "y": 275.4679
+            }
+          },
+          "smileRatio": 0.791,
+          "turnedFaceRatio": 0.4577,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "naughty"
+        }
+      ]
+    },
+    {
+      "file": "b225f25f-2e31-4058-88e3-0ec99dc8ffce-3.jpg",
+      "width": 1280,
+      "height": 720,
+      "detInput": {
+        "width": 640,
+        "height": 360
+      },
+      "faceCount": 1,
+      "faces": [
+        {
+          "confidence": 0.873,
+          "box": {
+            "x": 606.3196,
+            "y": 209.1284,
+            "width": 82.9173,
+            "height": 101.379
+          },
+          "landmarks": {
+            "leftEye": {
+              "x": 625.9964,
+              "y": 238.9705
+            },
+            "rightEye": {
+              "x": 664.3699,
+              "y": 241.9304
+            },
+            "nose": {
+              "x": 637.9639,
+              "y": 258.7212
+            },
+            "mouthLeft": {
+              "x": 623.2509,
+              "y": 277.8934
+            },
+            "mouthRight": {
+              "x": 654.3277,
+              "y": 280.0739
+            }
+          },
+          "smileRatio": 0.8094,
+          "turnedFaceRatio": 0.5104,
+          "usableForScoring": true,
+          "verdictAtConfiguredThreshold": "nice"
+        }
+      ]
+    }
+  ],
+  "sessions": [
+    {
+      "sessionId": "1a75e9f0-0cc4-479c-b1c4-d23de62ca635",
+      "captureCount": 3,
+      "captures": [
+        {
+          "file": "1a75e9f0-0cc4-479c-b1c4-d23de62ca635-1.jpg",
+          "captureIndex": 1,
+          "ratio": 0.8386
+        },
+        {
+          "file": "1a75e9f0-0cc4-479c-b1c4-d23de62ca635-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.8325
+        },
+        {
+          "file": "1a75e9f0-0cc4-479c-b1c4-d23de62ca635-3.jpg",
+          "captureIndex": 3,
+          "ratio": 0.8453
+        }
+      ],
+      "sessionMeanRatio": 0.8388,
+      "verdictAtConfiguredThreshold": "nice"
+    },
+    {
+      "sessionId": "20eb4854-ebd5-4236-a796-a7d7a77ff049",
+      "captureCount": 3,
+      "captures": [
+        {
+          "file": "20eb4854-ebd5-4236-a796-a7d7a77ff049-1.jpg",
+          "captureIndex": 1,
+          "ratio": 0.8206
+        },
+        {
+          "file": "20eb4854-ebd5-4236-a796-a7d7a77ff049-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.8513
+        },
+        {
+          "file": "20eb4854-ebd5-4236-a796-a7d7a77ff049-3.jpg",
+          "captureIndex": 3,
+          "ratio": 0.8192
+        }
+      ],
+      "sessionMeanRatio": 0.8304,
+      "verdictAtConfiguredThreshold": "nice"
+    },
+    {
+      "sessionId": "333aa72c-ad8f-46ad-9fe1-645424cf8653",
+      "captureCount": 3,
+      "captures": [
+        {
+          "file": "333aa72c-ad8f-46ad-9fe1-645424cf8653-1.jpg",
+          "captureIndex": 1,
+          "ratio": 0.9357
+        },
+        {
+          "file": "333aa72c-ad8f-46ad-9fe1-645424cf8653-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.9296
+        },
+        {
+          "file": "333aa72c-ad8f-46ad-9fe1-645424cf8653-3.jpg",
+          "captureIndex": 3,
+          "ratio": 0.9186
+        }
+      ],
+      "sessionMeanRatio": 0.928,
+      "verdictAtConfiguredThreshold": "nice"
+    },
+    {
+      "sessionId": "430683d5-2859-4a02-b6ac-e77f8d0d3baf",
+      "captureCount": 3,
+      "captures": [
+        {
+          "file": "430683d5-2859-4a02-b6ac-e77f8d0d3baf-1.jpg",
+          "captureIndex": 1,
+          "ratio": 0.8337
+        },
+        {
+          "file": "430683d5-2859-4a02-b6ac-e77f8d0d3baf-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.8682
+        },
+        {
+          "file": "430683d5-2859-4a02-b6ac-e77f8d0d3baf-3.jpg",
+          "captureIndex": 3,
+          "ratio": 0.8515
+        }
+      ],
+      "sessionMeanRatio": 0.8511,
+      "verdictAtConfiguredThreshold": "nice"
+    },
+    {
+      "sessionId": "459da46d-6041-4459-a6c4-27a085faa421",
+      "captureCount": 3,
+      "captures": [
+        {
+          "file": "459da46d-6041-4459-a6c4-27a085faa421-1.jpg",
+          "captureIndex": 1,
+          "ratio": 0.8355
+        },
+        {
+          "file": "459da46d-6041-4459-a6c4-27a085faa421-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.8493
+        },
+        {
+          "file": "459da46d-6041-4459-a6c4-27a085faa421-3.jpg",
+          "captureIndex": 3,
+          "ratio": 0.8493
+        }
+      ],
+      "sessionMeanRatio": 0.8447,
+      "verdictAtConfiguredThreshold": "nice"
+    },
+    {
+      "sessionId": "4aee4a4c-5445-4d15-8d05-e2c09dde42db",
+      "captureCount": 3,
+      "captures": [
+        {
+          "file": "4aee4a4c-5445-4d15-8d05-e2c09dde42db-1.jpg",
+          "captureIndex": 1,
+          "ratio": 0.8511
+        },
+        {
+          "file": "4aee4a4c-5445-4d15-8d05-e2c09dde42db-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.8636
+        },
+        {
+          "file": "4aee4a4c-5445-4d15-8d05-e2c09dde42db-3.jpg",
+          "captureIndex": 3,
+          "ratio": 0.8577
+        }
+      ],
+      "sessionMeanRatio": 0.8575,
+      "verdictAtConfiguredThreshold": "nice"
+    },
+    {
+      "sessionId": "649c534e-b60a-42c9-ba86-f9792707419a",
+      "captureCount": 3,
+      "captures": [
+        {
+          "file": "649c534e-b60a-42c9-ba86-f9792707419a-1.jpg",
+          "captureIndex": 1,
+          "ratio": 0.8616
+        },
+        {
+          "file": "649c534e-b60a-42c9-ba86-f9792707419a-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.8373
+        },
+        {
+          "file": "649c534e-b60a-42c9-ba86-f9792707419a-3.jpg",
+          "captureIndex": 3,
+          "ratio": 0.8408
+        }
+      ],
+      "sessionMeanRatio": 0.8466,
+      "verdictAtConfiguredThreshold": "nice"
+    },
+    {
+      "sessionId": "89d3b047-9a4a-4fe0-8cd7-d3be970de65d",
+      "captureCount": 3,
+      "captures": [
+        {
+          "file": "89d3b047-9a4a-4fe0-8cd7-d3be970de65d-1.jpg",
+          "captureIndex": 1,
+          "ratio": 0.84
+        },
+        {
+          "file": "89d3b047-9a4a-4fe0-8cd7-d3be970de65d-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.895
+        },
+        {
+          "file": "89d3b047-9a4a-4fe0-8cd7-d3be970de65d-3.jpg",
+          "captureIndex": 3,
+          "ratio": 0.8772
+        }
+      ],
+      "sessionMeanRatio": 0.8707,
+      "verdictAtConfiguredThreshold": "nice"
+    },
+    {
+      "sessionId": "8b118731-eac6-4065-8f02-c616263fb575",
+      "captureCount": 3,
+      "captures": [
+        {
+          "file": "8b118731-eac6-4065-8f02-c616263fb575-1.jpg",
+          "captureIndex": 1,
+          "ratio": 0.8463
+        },
+        {
+          "file": "8b118731-eac6-4065-8f02-c616263fb575-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.8189
+        },
+        {
+          "file": "8b118731-eac6-4065-8f02-c616263fb575-3.jpg",
+          "captureIndex": 3,
+          "ratio": 0.8317
+        }
+      ],
+      "sessionMeanRatio": 0.8323,
+      "verdictAtConfiguredThreshold": "nice"
+    },
+    {
+      "sessionId": "915dd35d-e27a-4a21-b9d0-c7b9bfe54de7",
+      "captureCount": 3,
+      "captures": [
+        {
+          "file": "915dd35d-e27a-4a21-b9d0-c7b9bfe54de7-1.jpg",
+          "captureIndex": 1,
+          "ratio": 0.853
+        },
+        {
+          "file": "915dd35d-e27a-4a21-b9d0-c7b9bfe54de7-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.8335
+        },
+        {
+          "file": "915dd35d-e27a-4a21-b9d0-c7b9bfe54de7-3.jpg",
+          "captureIndex": 3,
+          "ratio": 0.8351
+        }
+      ],
+      "sessionMeanRatio": 0.8405,
+      "verdictAtConfiguredThreshold": "nice"
+    },
+    {
+      "sessionId": "93a96c0b-89c9-4d92-a3d3-d47fb6b747e1",
+      "captureCount": 3,
+      "captures": [
+        {
+          "file": "93a96c0b-89c9-4d92-a3d3-d47fb6b747e1-1.jpg",
+          "captureIndex": 1,
+          "ratio": 0.833
+        },
+        {
+          "file": "93a96c0b-89c9-4d92-a3d3-d47fb6b747e1-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.848
+        },
+        {
+          "file": "93a96c0b-89c9-4d92-a3d3-d47fb6b747e1-3.jpg",
+          "captureIndex": 3,
+          "ratio": 0.8629
+        }
+      ],
+      "sessionMeanRatio": 0.848,
+      "verdictAtConfiguredThreshold": "nice"
+    },
+    {
+      "sessionId": "a7180b67-6330-4df4-8288-080ac39813d3",
+      "captureCount": 3,
+      "captures": [
+        {
+          "file": "a7180b67-6330-4df4-8288-080ac39813d3-1.jpg",
+          "captureIndex": 1,
+          "ratio": null
+        },
+        {
+          "file": "a7180b67-6330-4df4-8288-080ac39813d3-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.8536
+        },
+        {
+          "file": "a7180b67-6330-4df4-8288-080ac39813d3-3.jpg",
+          "captureIndex": 3,
+          "ratio": null
+        }
+      ],
+      "sessionMeanRatio": null,
+      "verdictAtConfiguredThreshold": null
+    },
+    {
+      "sessionId": "a80e8a0a-5e85-4fca-88c5-ac7e4e92bae0",
+      "captureCount": 3,
+      "captures": [
+        {
+          "file": "a80e8a0a-5e85-4fca-88c5-ac7e4e92bae0-1.jpg",
+          "captureIndex": 1,
+          "ratio": 0.8658
+        },
+        {
+          "file": "a80e8a0a-5e85-4fca-88c5-ac7e4e92bae0-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.8511
+        },
+        {
+          "file": "a80e8a0a-5e85-4fca-88c5-ac7e4e92bae0-3.jpg",
+          "captureIndex": 3,
+          "ratio": 0.8564
+        }
+      ],
+      "sessionMeanRatio": 0.8578,
+      "verdictAtConfiguredThreshold": "nice"
+    },
+    {
+      "sessionId": "ae0c3835-7a7e-41bc-bcaa-ce9391ed3b66",
+      "captureCount": 2,
+      "captures": [
+        {
+          "file": "ae0c3835-7a7e-41bc-bcaa-ce9391ed3b66-1.jpg",
+          "captureIndex": 1,
+          "ratio": 0.8332
+        },
+        {
+          "file": "ae0c3835-7a7e-41bc-bcaa-ce9391ed3b66-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.8461
+        }
+      ],
+      "sessionMeanRatio": 0.8397,
+      "verdictAtConfiguredThreshold": "nice"
+    },
+    {
+      "sessionId": "b225f25f-2e31-4058-88e3-0ec99dc8ffce",
+      "captureCount": 3,
+      "captures": [
+        {
+          "file": "b225f25f-2e31-4058-88e3-0ec99dc8ffce-1.jpg",
+          "captureIndex": 1,
+          "ratio": 0.8833
+        },
+        {
+          "file": "b225f25f-2e31-4058-88e3-0ec99dc8ffce-2.jpg",
+          "captureIndex": 2,
+          "ratio": 0.791
+        },
+        {
+          "file": "b225f25f-2e31-4058-88e3-0ec99dc8ffce-3.jpg",
+          "captureIndex": 3,
+          "ratio": 0.8094
+        }
+      ],
+      "sessionMeanRatio": 0.8279,
+      "verdictAtConfiguredThreshold": "nice"
+    }
+  ]
+}

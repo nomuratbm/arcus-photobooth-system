@@ -4,13 +4,19 @@ import type { ScoringConfig } from './types.js';
  * Single authoritative smile-verdict threshold configuration shared by the
  * kiosk frontend and the Presign Lambda.
  *
- * UNCALIBRATED PLACEHOLDER: No calibrated production threshold exists in the
- * repository yet. Update this value once sample-photo calibration is complete;
- * no verdict calculation code needs to change.
+ * CALIBRATED 2026-12-07 against `assets/test/sample-set-1` (109 detected faces
+ * across 15 guest sessions) using the bundled YuNet detector and the shared
+ * scoring chain; see `docs/pr-evidence/smile-calibration/README.md` for the
+ * measured distributions, the threshold sweep and the recorded failure modes.
+ * 0.80 is the recall-favoring operating point: 60/61 labeled smiles score
+ * `nice`, while 36/47 labeled neutral/non-smile faces still cross as `nice`
+ * because mouth-corner spread alone cannot separate pouts, surprise opens and
+ * closed-mouth smiles. Raising the threshold trades away smile recall without
+ * fixing neutral rejection.
  */
 export const SCORING_CONFIG: Readonly<ScoringConfig> = Object.freeze({
-  // Uncalibrated placeholder pending sample-set calibration.
-  smileThreshold: 0.72,
+  // Calibrated on sample-set-1; see docs/pr-evidence/smile-calibration/.
+  smileThreshold: 0.8,
 });
 
 /** Convenience reference to the single authoritative `SCORING_CONFIG.smileThreshold`. */
