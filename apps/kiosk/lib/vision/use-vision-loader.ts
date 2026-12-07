@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createFaceDetector } from "./detect-faces";
+import { createFaceDetector, type DetectFacesOptions } from "./detect-faces";
 
 type VisionStatus =
   | { kind: "download"; percent: number }
@@ -62,12 +62,12 @@ export function useVisionLoader() {
     }
   }, [attempt]);
 
-  const detectFaces = useCallback(async (frame: ImageData | ImageBitmap) => {
+  const detectFaces = useCallback(async (frame: ImageData | ImageBitmap, options?: DetectFacesOptions) => {
     if (!detectorRef.current) {
       if (frame instanceof ImageBitmap) frame.close();
       throw new Error("Face detector is unavailable");
     }
-    return detectorRef.current.detectFaces(frame);
+    return detectorRef.current.detectFaces(frame, options);
   }, []);
 
   function retry() {

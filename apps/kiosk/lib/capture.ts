@@ -1,6 +1,7 @@
 import { aggregateRatio } from "@/lib/scoring";
 import type { Face } from "@/lib/overlay";
 import type { FaceAnalysis } from "@/lib/contracts";
+import type { DetectedFace, DetectFacesOptions } from "@/lib/vision/detect-faces";
 
 /**
  * Captures one JPEG from the live video, cropped to the agreed 3:4 portrait
@@ -75,16 +76,17 @@ export function captureJpeg(video: HTMLVideoElement): Promise<Blob> {
  */
 export async function captureAnalyzedJpeg(
   video: HTMLVideoElement,
-  detectFaces: (frame: ImageBitmap) => Promise<Face[]>,
+  detectFaces: (frame: ImageBitmap, options?: DetectFacesOptions) => Promise<DetectedFace[]>,
 ): Promise<{ blob: Blob; analysis: FaceAnalysis }> {
   const blob = await captureJpeg(video);
   const bitmap = await createImageBitmap(blob);
   try {
-    const faces = await detectFaces(bitmap);
-    const smileRatio = aggregateRatio(faces);
-    if (faces.length === 0 || smileRatio === null) {
+    const detectedFaces = await detectFaces(bitmap, { mode: "still", includeSmile: true });
+    const smileRatio = aggregateRatio(detectedFaces);
+    if (detectedFaces.length === 0 || smileRatio === null) {
       throw new Error("No usable face was detected. Face the camera and try again.");
     }
+    const faces: Face[] = detectedFaces.map(({ smileScore: _s, ...wireFace }) => wireFace);
     return {
       blob,
       analysis: { width: bitmap.width, height: bitmap.height, smileRatio, faces },

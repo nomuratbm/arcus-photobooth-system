@@ -24,16 +24,14 @@ const face = (mouthLeft, mouthRight, nose = centeredNose.nose) => ({
   mouthRight,
 });
 
-const smiling = face({ x: 43, y: 120 }, { x: 77, y: 120 });   // ratio 0.85
-const neutral = face({ x: 52, y: 120 }, { x: 68, y: 120 });   // ratio 0.40
-const turned = face({ x: 43, y: 120 }, { x: 77, y: 120 }, { x: 100, y: 60 }); // offset 40
+const smiling = { ...face({ x: 43, y: 120 }, { x: 77, y: 120 }), smileScore: 0.85 };
+const neutral = { ...face({ x: 52, y: 120 }, { x: 68, y: 120 }), smileScore: 0.15 };
+const turned = { ...face({ x: 43, y: 120 }, { x: 77, y: 120 }, { x: 100, y: 60 }), smileScore: 0.9 }; // offset 40
 
-test('live meter input: usable frontal faces yield a numeric ratio', () => {
+test('live meter input: usable frontal faces yield a numeric score and match 0.50 threshold', () => {
+  assert.equal(SMILE_THRESHOLD, 0.5);
   const ratio = aggregateRatio([smiling]);
   assert.equal(ratio, 0.85);
-  // The bar saturates at 1 while the marker sits at the shared threshold, so a
-  // 0.85 ratio must land on the Nice side of the same line the verdict uses
-  // (calibrated threshold 0.80; see docs/pr-evidence/smile-calibration/).
   assert.ok(SMILE_THRESHOLD > 0 && SMILE_THRESHOLD < ratio);
   assert.equal(verdictFor(ratio), 'nice');
   assert.equal(verdictFor(aggregateRatio([neutral])), 'naughty');
@@ -53,7 +51,8 @@ test('live meter input: no usable face yields null so the meter hides', () => {
 
 test('live meter input: a group averages every usable face', () => {
   const ratio = aggregateRatio([smiling, neutral]);
-  assert.equal(ratio, (0.85 + 0.4) / 2);
+  assert.equal(ratio, (0.85 + 0.15) / 2);
+  assert.equal(verdictFor(ratio), 'nice');
   // A turned companion face is excluded rather than counted as zero, so the meter
   // keeps showing the usable mean while the hint row reports multipleFaces.
   assert.equal(aggregateRatio([smiling, turned]), 0.85);

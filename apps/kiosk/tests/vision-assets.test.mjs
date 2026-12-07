@@ -16,10 +16,14 @@ const declared = [...loaderSource.matchAll(/\{\s*name:\s*"([^"]+)",\s*bytes:\s*(
   ([, name, bytes]) => ({ name, bytes: Number(bytes) }),
 );
 
-test("loader.js declares both vision assets", () => {
+test("loader.js declares all three vision assets", () => {
   assert.deepEqual(
     declared.map(({ name }) => name).sort(),
-    ["face_detection_yunet_2023mar.onnx", "opencv-5.1.0.js"],
+    [
+      "face_detection_yunet_2023mar.onnx",
+      "facial_expression_recognition_mobilefacenet_2022july_int8.onnx",
+      "opencv-5.1.0.js",
+    ],
   );
 });
 

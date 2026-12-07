@@ -1,21 +1,23 @@
 import { useEffect, useMemo, useState, type RefObject } from "react";
-import { HatOverlay, type Face } from "@/lib/overlay";
+import { HatOverlay } from "@/lib/overlay";
 import { KIOSK_COPY, type LiveHintCode } from "@/lib/kiosk-copy";
 import { SmileMeter } from "@/components/smile-meter";
 import { aggregateRatio } from "@/lib/scoring";
+import type { DetectedFace, DetectFacesOptions } from "@/lib/vision/detect-faces";
 import { getLiveHint } from "@/lib/vision/live-hints";
 import { smoothFaces } from "@/lib/vision/smooth-faces";
 
 const detectionIntervalMs = 100;
+const smileIntervalMs = 500;
 const benchmarkDurationMs = 20_000;
 
 interface LiveHatOverlayProps {
   videoRef: RefObject<HTMLVideoElement | null>;
-  detectFaces: (frame: ImageBitmap) => Promise<Face[]>;
+  detectFaces: (frame: ImageBitmap, options?: DetectFacesOptions) => Promise<DetectedFace[]>;
 }
 
 export function LiveHatOverlay({ videoRef, detectFaces }: LiveHatOverlayProps) {
-  const [faces, setFaces] = useState<Face[]>([]);
+  const [faces, setFaces] = useState<DetectedFace[]>([]);
   const [hint, setHint] = useState<LiveHintCode | null>(null);
   // The meter reads the same smoothed faces the hats are placed on, and the same
   // aggregation the per-shot analysis uploads, so live and verdict never diverge.
@@ -32,7 +34,8 @@ export function LiveHatOverlay({ videoRef, detectFaces }: LiveHatOverlayProps) {
     let stopped = false;
     let frameRequest = 0;
     let nextDetectionAt = 0;
-    let previousFaces: Face[] = [];
+    let nextSmileAt = 0;
+    let previousFaces: DetectedFace[] = [];
     let previousSource: HTMLVideoElement["srcObject"] = null;
     let previousWidth = 0;
     let previousHeight = 0;
@@ -99,7 +102,10 @@ export function LiveHatOverlay({ videoRef, detectFaces }: LiveHatOverlayProps) {
         // Snapshot the current decoded pixels before handing ownership to the worker.
         captureContext?.drawImage(video, 0, 0);
         const bitmap = captureCanvas.transferToImageBitmap();
-        const nextFaces = await detectFaces(bitmap);
+        const now = performance.now();
+        const includeSmile = now >= nextSmileAt;
+        if (includeSmile) nextSmileAt = now + smileIntervalMs;
+        const nextFaces = await detectFaces(bitmap, { mode: "live", includeSmile });
         if (!stopped && video.srcObject === source &&
             video.videoWidth === width && video.videoHeight === height) {
           recordSample(nextFaces.length);
