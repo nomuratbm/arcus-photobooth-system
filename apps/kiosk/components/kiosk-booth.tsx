@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BoothNotice, PhotoResult } from "@/components/photo-result";
 import { CountdownOverlay } from "@/components/countdown-overlay";
+import { FaceGuide } from "@/components/face-guide";
 import { LiveHatOverlay } from "@/components/live-hat-overlay";
 import {
   COUNTDOWN_OPTIONS,
@@ -226,6 +227,7 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
             <LiveHatOverlay videoRef={videoRef} detectFaces={detectFaces} />
           )}
           {cooldownSeconds > 0 ? <NextPhotoTimer seconds={cooldownSeconds} /> : null}
+          {phase.type === "idle" && cameraReady && cameraError === null ? <FaceGuide /> : null}
           {phase.type === "countdown" ? (
             <CountdownOverlay seconds={phase.seconds} shot={phase.shot} />
           ) : null}
