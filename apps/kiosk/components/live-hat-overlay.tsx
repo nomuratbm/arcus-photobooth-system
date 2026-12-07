@@ -19,9 +19,13 @@ interface LiveHatOverlayProps {
 export function LiveHatOverlay({ videoRef, detectFaces }: LiveHatOverlayProps) {
   const [faces, setFaces] = useState<DetectedFace[]>([]);
   const [hint, setHint] = useState<LiveHintCode | null>(null);
-  // The meter reads the same smoothed faces the hats are placed on, and the same
-  // aggregation the per-shot analysis uploads, so live and verdict never diverge.
-  const smileRatio = useMemo(() => aggregateRatio(faces), [faces]);
+  // The meter reads the same smoothed faces the hats are placed on, and only
+  // aggregates faces that carry a FER smileScore so a newly entered face never
+  // flashes the legacy mouth-width ratio before its first classifier tick.
+  const smileRatio = useMemo(
+    () => aggregateRatio(faces.filter((face) => face.smileScore !== undefined)),
+    [faces],
+  );
 
   useEffect(() => {
     const video = videoRef.current;
@@ -114,6 +118,9 @@ export function LiveHatOverlay({ videoRef, detectFaces }: LiveHatOverlayProps) {
             previousSource = source;
             previousWidth = width;
             previousHeight = height;
+          }
+          if (nextFaces.length !== previousFaces.length) {
+            nextSmileAt = 0;
           }
           previousFaces = smoothFaces(previousFaces, nextFaces);
           setFaces(previousFaces);
