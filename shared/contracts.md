@@ -55,10 +55,10 @@ type PresignErrorCode = ErrorCode | 'ANALYSIS_CONFLICT' | 'SESSION_UNAVAILABLE';
 - Face count: 1–20. Empty faces return 400/`NO_FACE`; malformed or entirely pose-unusable analysis returns 400/`INVALID_ANALYSIS`.
 - Confidence: finite 0–1. All five landmarks: finite and within `[0,width] × [0,height]`; eyes must not coincide. Require at least one `evaluateFace(face).isUsable` using the existing shared pose checks.
 - Preserve the reviewed box policy: positive dimensions at most 1.5 times the respective image dimension; origins at least -0.5 times it; far edges at most 1.5 times it; intersection with the image is required.
-- Smile ratio: finite 0–5. This bound is validation, not a classification threshold; ratios can exceed 1. Each capture's ratio comes from `aggregateRatio` across its usable faces. Invalid/turned faces are excluded, not counted as zero; no usable face means no capture acceptance.
-- Final mean is across the **three capture ratios**, not all faces pooled together. For ratios 0.6, 0.9, 0.9, the mean is 0.8 regardless of the three face counts. Thresholds remain unchanged and uncalibrated until consenting-sample calibration is recorded.
-- Detect the exact mirrored JPEG bytes retained for upload/retry, not an earlier preview frame or a pre-encoding canvas. Dimensions and landmarks refer to those JPEG pixels. Native capture aspect ratio is retained; 1200×3600 describes the final canvas, not raw captures.
-- Live preview landmarks stay in unmirrored video coordinates; mirror once for the overlay using the documented left/right convention. Live feedback uses the usable-face mean and approximately one-second median; this smoothed preview value is **not** the still-capture analysis.
+- Smile ratio: finite 0–5 on the wire (validation bound preserved for compatibility). In the kiosk detector, each pose-usable face is scored by the bundled OpenCV Zoo `facial_expression_recognition_mobilefacenet_2022july_int8.onnx` classifier (`P(happy)` in `[0, 1]` on a 112×112 5-point similarity-aligned RGB crop), and `aggregateRatio` returns the pose-usable mean of those per-face smile probabilities (falling back to `mouthWidth / eyeDistance` only for landmark-only callers without `smileScore`). `SCORING_CONFIG.smileThreshold` is `0.50`. Invalid/turned faces are excluded, not counted as zero; no usable face means no capture acceptance. The 5-landmark `Face` wire DTO is unchanged (`smileScore` is stripped before presign).
+- Final mean is across the **three capture ratios**, not all faces pooled together. For ratios 0.1, 0.1, 1.0, the mean is 0.4 regardless of the three face counts.
+- Detect the exact mirrored JPEG bytes retained for upload/retry, not an earlier preview frame or a pre-encoding canvas, using `mode: "still"` (`640px` max edge) and `includeSmile: true`. Dimensions and landmarks refer to those JPEG pixels. Native capture aspect ratio is retained; 1200×3600 describes the final canvas, not raw captures.
+- Live preview landmarks stay in unmirrored video coordinates; mirror once for the overlay using the documented left/right convention. Live preview runs YuNet at 10 Hz (`320px` max edge) with FER smile scoring at 2 Hz (`500ms`) carried forward across intermediate frames; this smoothed preview value is **not** the still-capture analysis.
 
 ### Storage and session coordination
 
@@ -407,7 +407,9 @@ Each function validates its own landmark requirements:
 
 `DEFAULT_TURNED_FACE_THRESHOLD` is `0.75`, an uncalibrated placeholder heuristic rather than a measured head-pose angle. Real-photo calibration and live kiosk integration remain separate work. `services/process-photo/src/index.ts` still runs the legacy v1 three-shot handler until it is wired to the v2 pipeline helpers (`services/process-photo/src/normalize.ts`, `services/process-photo/src/pipeline.ts`, and `saveFinalJpegToS3` in `services/process-photo/src/s3.ts`) and `shared/lib`.
 
-### Smile ratio formula
+### Smile score & fallback formula
+
+When the detector supplies a finite `smileScore` in `[0, 1]` (`P(happy)` from `facial_expression_recognition_mobilefacenet_2022july_int8.onnx`), `computeSmileRatio(face)` validates face geometry and returns `face.smileScore`. When `smileScore` is omitted (legacy/landmark-only callers), it falls back to:
 
 ```text
 smileRatio = distance(mouthLeft, mouthRight) / distance(leftEye, rightEye)
@@ -441,9 +443,9 @@ Aggregation rules:
 
 `verdictFor(ratio, configOrThreshold?)` in `shared/scoring/verdictFor.ts` classifies a numeric smile ratio against `SCORING_CONFIG.smileThreshold` (also exported as `SMILE_THRESHOLD` in `shared/scoring/config.ts`). Both the kiosk and `services/presign` import `verdictFor` so they share a single threshold.
 
-`SCORING_CONFIG.smileThreshold` is `0.80`, calibrated 2026-12-07 against `assets/test/sample-set-1` (109 detected faces across 15 guest sessions) using the bundled YuNet detector; evidence and reproduction steps live in `docs/pr-evidence/smile-calibration/`.
+`SCORING_CONFIG.smileThreshold` is `0.50`, calibrated against `assets/test/sample-set-1` (109 detected faces across 15 guest sessions) using the bundled YuNet detector and OpenCV Zoo `facial_expression_recognition_mobilefacenet_2022july_int8.onnx` (`P(happy)` in `[0, 1]`); evidence and reproduction steps live in `docs/pr-evidence/smile-calibration/`.
 
-Measured calibration failures (recorded per prompt 07): mouth-corner spread alone does not cleanly separate smiles from non-smiles. At `0.80`, 60 of 61 labeled smile faces (open or closed-mouth) score `nice`, but 36 of 47 labeled neutral/non-smile faces also cross (pouts and surprise-open mouths widen the mouth line; several closed-mouth smiles sit at `0.78`–`0.84`). Session-level three-capture means spanned `0.8279`–`0.928` for every session with a usable face, so the mean verdict does not currently reject neutral sessions either. Reliable neutral rejection requires an additional feature (mouth-curvature or lip-raise) or classifier; that is a contract-amendment candidate, not a threshold retune. The `checkTurnedFace` threshold (`0.75`) remains an uncalibrated placeholder; it excluded 5 clearly turned sample faces.
+At `0.50`, the classifier achieves `0.8959` ROC AUC and `84.3%` face-level accuracy (`57/61` labeled smiles score `nice`, `34/47` labeled neutral/non-smile faces score `naughty`), cleanly separating smiling sessions (`0.5202`–`1.0000`, `nice`) from non-smiling sessions (`0.3335`–`0.3605`, `naughty`). The `checkTurnedFace` threshold (`0.75`) remains an uncalibrated placeholder; it excluded 5 clearly turned sample faces.
 
 Classification rules:
 

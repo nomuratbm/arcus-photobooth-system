@@ -3,10 +3,12 @@
 // NOT a `node --test` suite (does not match tests/**/*.test.mjs). Runs the REAL
 // production code chain headless on Node 24 against the sample photos in
 // assets/test/sample-set-1:
-//   1. apps/kiosk/public/vision/opencv-5.1.0.js (YuNet WASM build) +
-//      face_detection_yunet_2023mar.onnx — the exact bundled assets, with the
-//      same detector parameters as public/vision/loader.js still-image path
-//      (maxEdge 640, confidence 0.85, NMS 0.3, topK 5000).
+//   1. apps/kiosk/public/vision/opencv-5.1.0.js (YuNet + FER WASM build),
+//      face_detection_yunet_2023mar.onnx, and
+//      facial_expression_recognition_mobilefacenet_2022july_int8.onnx — the
+//      exact bundled assets, with the same detector + FER parameters as
+//      public/vision/loader.js still-image path (maxEdge 640, confidence 0.85,
+//      NMS 0.3, topK 5000, 112x112 similarity-aligned RGB FER input).
 //   2. apps/kiosk/lib/vision/detect-faces.ts createFaceDetector — its real
 //      decodeFaces/scaleFace path is exercised through a scripted mock worker,
 //      so manifest coordinates are what the kiosk would produce for the frame.
@@ -45,11 +47,75 @@ const argValue = (flag) => {
 const filter = argValue('--filter');
 const outPath = argValue('--out') ?? path.join(repoRoot, 'docs/pr-evidence/smile-calibration/results.json');
 
-// --- Production detector parameters (must mirror public/vision/loader.js) ---
+// --- Production detector & FER parameters (must mirror public/vision/loader.js) ---
 const DETECTION_MAX_EDGE = 640; // still-image path
 const CONFIDENCE_THRESHOLD = 0.85;
 const NMS_THRESHOLD = 0.3;
 const TOP_K = 5000;
+const VALUES_PER_FACE = 15;
+const FER_INPUT_SIZE = 112;
+const FER_HAPPY_INDEX = 3;
+const FER_CLASS_COUNT = 7;
+const FER_REF_POINTS = [
+  [38.2946, 51.6963],
+  [73.5318, 51.5014],
+  [56.0252, 71.7366],
+  [41.5493, 92.3655],
+  [70.7299, 92.2041],
+];
+
+function estimateSimilarityTransform(srcPoints) {
+  let srcMeanX = 0;
+  let srcMeanY = 0;
+  let dstMeanX = 0;
+  let dstMeanY = 0;
+  for (let i = 0; i < 5; i++) {
+    srcMeanX += srcPoints[i][0];
+    srcMeanY += srcPoints[i][1];
+    dstMeanX += FER_REF_POINTS[i][0];
+    dstMeanY += FER_REF_POINTS[i][1];
+  }
+  srcMeanX /= 5;
+  srcMeanY /= 5;
+  dstMeanX /= 5;
+  dstMeanY /= 5;
+
+  let denom = 0;
+  let numA = 0;
+  let numB = 0;
+  for (let i = 0; i < 5; i++) {
+    const sx = srcPoints[i][0] - srcMeanX;
+    const sy = srcPoints[i][1] - srcMeanY;
+    const dx = FER_REF_POINTS[i][0] - dstMeanX;
+    const dy = FER_REF_POINTS[i][1] - dstMeanY;
+    denom += sx * sx + sy * sy;
+    numA += sx * dx + sy * dy;
+    numB += sx * dy - sy * dx;
+  }
+  if (!(denom > 0) || !Number.isFinite(denom)) return null;
+
+  const a = numA / denom;
+  const b = numB / denom;
+  const tx = dstMeanX - (a * srcMeanX - b * srcMeanY);
+  const ty = dstMeanY - (b * srcMeanX + a * srcMeanY);
+  return [a, -b, tx, b, a, ty];
+}
+
+function softmaxHappy(logits) {
+  if (logits.length < FER_CLASS_COUNT) return Number.NaN;
+  let maxLogit = -Infinity;
+  for (let i = 0; i < FER_CLASS_COUNT; i++) {
+    if (logits[i] > maxLogit) maxLogit = logits[i];
+  }
+  let sumExp = 0;
+  let happyExp = 0;
+  for (let i = 0; i < FER_CLASS_COUNT; i++) {
+    const e = Math.exp(logits[i] - maxLogit);
+    sumExp += e;
+    if (i === FER_HAPPY_INDEX) happyExp = e;
+  }
+  return sumExp > 0 ? happyExp / sumExp : Number.NaN;
+}
 
 const { createFaceDetector } = await import('../lib/vision/detect-faces.ts');
 const { computeSmileRatio, checkTurnedFace, verdictFor, SCORING_CONFIG } =
@@ -72,6 +138,12 @@ const detector = new cv.FaceDetectorYN(
   CONFIDENCE_THRESHOLD, NMS_THRESHOLD, TOP_K,
 );
 
+const ferModelName = 'facial_expression_recognition_mobilefacenet_2022july_int8.onnx';
+const ferModelPath = path.join(kioskRoot, 'public/vision', ferModelName);
+cv.FS_createDataFile('/', ferModelName,
+  new Uint8Array(readFileSync(ferModelPath)), true, false, false);
+const ferNet = cv.readNetFromONNX(`/${ferModelName}`);
+
 // --- YuNet rows -> Face[] via the REAL detect-faces.ts decode/scale path ---
 class ScriptedWorker {
   constructor() { this.listeners = []; this.lastId = null; }
@@ -84,10 +156,10 @@ class ScriptedWorker {
 const worker = new ScriptedWorker();
 const faceDetector = createFaceDetector(worker);
 
-function decodeFacesFor(fullFrame, rows, scaledWidth, scaledHeight) {
-  const promise = faceDetector.detectFaces(fullFrame);
+function decodeFacesFor(fullFrame, rows, scaledWidth, scaledHeight, smileScores) {
+  const promise = faceDetector.detectFaces(fullFrame, { mode: 'still', includeSmile: true });
   worker.emit({
-    kind: 'faces', id: worker.lastId, rows, width: scaledWidth, height: scaledHeight,
+    kind: 'faces', id: worker.lastId, rows, smileScores, width: scaledWidth, height: scaledHeight,
   });
   return promise;
 }
@@ -116,7 +188,55 @@ function detectRGBA(data, width, height) {
     detector.setInputSize(size);
     detector.detect(bgr, faces);
     const rows = faces.rows === 0 ? new Float32Array() : faces.data32F.slice();
-    return { rows, scaledWidth, scaledHeight };
+
+    let smileScores;
+    if (faces.rows > 0) {
+      const rgb = new cv.Mat();
+      mats.push(rgb);
+      cv.cvtColor(input, rgb, cv.COLOR_RGBA2RGB);
+
+      const ferSize = new cv.Size(FER_INPUT_SIZE, FER_INPUT_SIZE);
+      const meanScalar = new cv.Scalar(127.5, 127.5, 127.5);
+      const borderScalar = new cv.Scalar(0, 0, 0);
+      smileScores = new Float32Array(faces.rows);
+
+      for (let i = 0; i < faces.rows; i++) {
+        const offset = i * VALUES_PER_FACE;
+        const srcPoints = [
+          [rows[offset + 4], rows[offset + 5]],
+          [rows[offset + 6], rows[offset + 7]],
+          [rows[offset + 8], rows[offset + 9]],
+          [rows[offset + 10], rows[offset + 11]],
+          [rows[offset + 12], rows[offset + 13]],
+        ];
+        const coeffs = estimateSimilarityTransform(srcPoints);
+        if (!coeffs) {
+          smileScores[i] = Number.NaN;
+          continue;
+        }
+        const transformMat = cv.matFromArray(2, 3, cv.CV_64F, coeffs);
+        mats.push(transformMat);
+        const aligned = new cv.Mat();
+        mats.push(aligned);
+        cv.warpAffine(
+          rgb,
+          aligned,
+          transformMat,
+          ferSize,
+          cv.INTER_LINEAR,
+          cv.BORDER_CONSTANT,
+          borderScalar,
+        );
+        const blob = cv.blobFromImage(aligned, 1 / 127.5, ferSize, meanScalar, false, false);
+        mats.push(blob);
+        ferNet.setInput(blob);
+        const out = ferNet.forward();
+        mats.push(out);
+        smileScores[i] = softmaxHappy(out.data32F);
+      }
+    }
+
+    return { rows, smileScores, scaledWidth, scaledHeight };
   } finally {
     for (const mat of mats) mat.delete();
   }
@@ -162,10 +282,10 @@ for (const file of files) {
     .toBuffer({ resolveWithObject: true });
   const { width, height } = info;
 
-  const { rows, scaledWidth, scaledHeight } = detectRGBA(
+  const { rows, smileScores, scaledWidth, scaledHeight } = detectRGBA(
     new Uint8ClampedArray(data), width, height,
   );
-  const faces = await decodeFacesFor({ width, height }, rows, scaledWidth, scaledHeight);
+  const faces = await decodeFacesFor({ width, height }, rows, scaledWidth, scaledHeight, smileScores);
   const measurements = faces.map(measureFace);
 
   images.push({
@@ -229,10 +349,10 @@ const manifest = {
   generatedAt: new Date().toISOString(),
   prompt: '07 — detector calibration (smile threshold)',
   codePaths: {
-    detectorAssets: 'apps/kiosk/public/vision (opencv-5.1.0.js + face_detection_yunet_2023mar.onnx)',
+    detectorAssets: 'apps/kiosk/public/vision (opencv-5.1.0.js + face_detection_yunet_2023mar.onnx + facial_expression_recognition_mobilefacenet_2022july_int8.onnx)',
     decode: 'apps/kiosk/lib/vision/detect-faces.ts createFaceDetector',
     scoring: 'shared/scoring computeSmileRatio / checkTurnedFace / verdictFor',
-    workerParameters: 'public/vision/loader.js still-image path',
+    workerParameters: 'public/vision/loader.js still-image path (mode="still", includeSmile=true)',
   },
   detectorParams: {
     detectionMaxEdge: DETECTION_MAX_EDGE,
