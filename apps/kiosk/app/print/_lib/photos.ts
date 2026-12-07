@@ -17,7 +17,7 @@ import {
   type Verdict,
 } from "./types";
 import { collectRawPhotos, type RawObject } from "./raw-shots";
-import { resolveAwsRegion } from "../../../lib/aws-config";
+import { resolveAwsCredentials, resolveAwsRegion } from "../../../lib/aws-config";
 
 const FINAL_PREFIX = "final/";
 const RAW_PREFIX = "raw/";
@@ -64,7 +64,7 @@ let sharedS3Region: string | undefined;
 
 function getS3Client(region: string): S3Client {
   if (!sharedS3Client || sharedS3Region !== region) {
-    sharedS3Client = new S3Client({ region });
+    sharedS3Client = new S3Client({ region, credentials: resolveAwsCredentials() });
     sharedS3Region = region;
   }
   return sharedS3Client;

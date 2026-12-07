@@ -6,7 +6,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { finalImageUrl, SHOT_COUNT, type PrintPhoto } from "@/lib/contracts";
-import { resolveAwsRegion } from "@/lib/aws-config";
+import { resolveAwsCredentials, resolveAwsRegion } from "@/lib/aws-config";
 
 let client: S3Client | undefined;
 let clientRegion: string | undefined;
@@ -20,7 +20,7 @@ export class PrintStorageError extends Error {
 
 function getS3Client(region: string): S3Client {
   if (!client || clientRegion !== region) {
-    client = new S3Client({ region });
+    client = new S3Client({ region, credentials: resolveAwsCredentials() });
     clientRegion = region;
   }
   return client;
