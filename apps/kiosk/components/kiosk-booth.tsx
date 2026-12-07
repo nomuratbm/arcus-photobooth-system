@@ -212,9 +212,9 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
       {boothHeader}
 
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-4 md:grid-cols-[minmax(0,1fr)_15rem] md:grid-rows-1">
-        {/* 16:9 stage sized to the captured frame: the preview shows exactly
+        {/* 4:3 stage sized to the captured frame: the preview shows exactly
             what the shutter keeps, so object-cover crops nothing away. */}
-        <section className="relative mx-auto aspect-video max-h-full w-full self-center overflow-hidden rounded-[2rem] bg-black shadow-[0_0_0_10px_rgba(244,239,230,0.08)]">
+        <section className="relative mx-auto aspect-[4/3] max-h-full w-full self-center overflow-hidden rounded-[2rem] bg-black shadow-[0_0_0_10px_rgba(244,239,230,0.08)]">
           <video
             ref={videoRef}
             autoPlay

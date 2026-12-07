@@ -3,10 +3,10 @@ import type { Face } from "@/lib/overlay";
 import type { FaceAnalysis } from "@/lib/contracts";
 
 /**
- * Captures one JPEG from the live video, cropped to the agreed 16:9 landscape
- * aspect. A standard 16:9 webcam needs no crop at all, so the full frame is
- * kept. The crop is centered; mirroring is applied so the output matches what
- * the guest saw.
+ * Captures one JPEG from the live video, cropped to the agreed 4:3 landscape
+ * aspect. A standard 16:9 webcam is trimmed at the sides (e.g. 1280x720
+ * becomes 960x720). The crop is centered; mirroring is applied so the output
+ * matches what the guest saw.
  */
 export function captureJpeg(video: HTMLVideoElement): Promise<Blob> {
   const srcWidth = video.videoWidth;
@@ -15,9 +15,9 @@ export function captureJpeg(video: HTMLVideoElement): Promise<Blob> {
     return Promise.reject(new Error("Camera is not ready."));
   }
 
-  // Target aspect: width/height = 16/9 (landscape).
+  // Target aspect: width/height = 4/3 (landscape).
   const srcAspect = srcWidth / srcHeight;
-  const targetAspect = 16 / 9;
+  const targetAspect = 4 / 3;
 
   let cropWidth: number;
   let cropHeight: number;
@@ -26,7 +26,7 @@ export function captureJpeg(video: HTMLVideoElement): Promise<Blob> {
     cropHeight = srcHeight;
     cropWidth = Math.floor(srcHeight * targetAspect);
   } else {
-    // Source is too tall (or exactly 16:9): trim top/bottom, keep full width.
+    // Source is too tall (or exactly 4:3): trim top/bottom, keep full width.
     cropWidth = srcWidth;
     cropHeight = Math.floor(srcWidth / targetAspect);
   }

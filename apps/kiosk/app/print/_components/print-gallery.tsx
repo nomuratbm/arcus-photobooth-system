@@ -756,7 +756,7 @@ export function PrintGallery({
                                   }`}
                                 >
                                   {isRawBroken ? (
-                                    <span className="flex aspect-video w-full items-center justify-center bg-black/40 px-1 text-center text-[10px] text-paper/60">
+                                    <span className="flex aspect-[4/3] w-full items-center justify-center bg-black/40 px-1 text-center text-[10px] text-paper/60">
                                       unavailable
                                     </span>
                                   ) : (
@@ -767,7 +767,7 @@ export function PrintGallery({
                                       loading="lazy"
                                       onError={() => handleImageError(raw.key)}
                                       onLoad={() => handleImageLoad(raw.key)}
-                                      className="aspect-video w-full object-cover"
+                                      className="aspect-[4/3] w-full object-cover"
                                     />
                                   )}
                                   <span className="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-paper">

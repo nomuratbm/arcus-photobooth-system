@@ -355,7 +355,7 @@ type Face = {
 
 Coordinate and mirroring rules:
 
-- Coordinates are pixels of the image the face was detected on. For each uploaded capture, coordinates match that exact mirrored JPEG at its native aspect ratio; captures are cropped to 16:9 landscape by the kiosk, and only the final canvas is fixed (1200×3600, a 1:3 strip).
+- Coordinates are pixels of the image the face was detected on. For each uploaded capture, coordinates match that exact mirrored JPEG at its native aspect ratio; captures are cropped to 4:3 landscape by the kiosk, and only the final canvas is fixed (1200×3600, a 1:3 strip).
 - Left and right mean as seen in the image, so on an upright face `leftEye.x < rightEye.x`. YuNet reports landmarks from the subject's point of view (its right eye is on the image left), so the detector must remap them.
 - Live detection returns faces in raw (unmirrored) video pixels. The live overlay mirrors them with `mirrorFace()` because the preview is shown mirrored. The captured still is mirrored before detection, so its landmarks already match the uploaded JPEG.
 

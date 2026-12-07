@@ -6,6 +6,14 @@ import { cookies } from "next/headers";
 export const SESSION_COOKIE = "kiosk_admin";
 export const SESSION_TTL_SECONDS = 60 * 60 * 8;
 
+/**
+ * Print-desk access control is intentionally disabled: anyone who navigates
+ * to /print can view and use the desk without a passcode. Flip this back to
+ * true to re-enable the gate — the login form, session cookie, token
+ * verification and rate limiting below are all kept intact for that purpose.
+ */
+export const ADMIN_AUTH_ENABLED = false;
+
 const TOKEN_RE = /^(\d+)\.([0-9a-f]{64})$/;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_ATTEMPTS_PER_CLIENT = 5;
@@ -84,6 +92,8 @@ export function adminCookieOptions() {
 }
 
 export async function verifyAdminSession(): Promise<boolean> {
+  if (!ADMIN_AUTH_ENABLED) return true;
+
   const password = getConfiguredAdminPassword();
   if (!password) return false;
 
