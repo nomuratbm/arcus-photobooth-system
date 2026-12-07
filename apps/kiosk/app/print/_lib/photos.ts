@@ -17,7 +17,7 @@ import {
   type Verdict,
 } from "./types";
 import { collectRawPhotos, type RawObject } from "./raw-shots";
-import { resolveAwsCredentials, resolveAwsRegion } from "../../../lib/aws-config";
+import { resolveAwsCredentials, resolveAwsRegion, resolveBucketName } from "../../../lib/aws-config";
 
 const FINAL_PREFIX = "final/";
 const RAW_PREFIX = "raw/";
@@ -235,7 +235,7 @@ type ListedEntry = {
 export async function listProcessedPhotos(
   options: ListProcessedPhotosOptions = {},
 ): Promise<ProcessedPhoto[]> {
-  const bucket = (options.bucket ?? process.env.BUCKET_NAME)?.trim();
+  const bucket = (options.bucket ?? resolveBucketName())?.trim();
   const region = (options.region ?? resolveAwsRegion())?.trim();
   const rawDomain =
     options.cloudfrontDomain ??
@@ -247,7 +247,7 @@ export async function listProcessedPhotos(
     // Names only, never values: hosted misconfiguration becomes diagnosable
     // from the API response alone, without console or log access.
     const missing = [
-      !bucket && "BUCKET_NAME",
+      !bucket && "PHOTOBOOTH_BUCKET_NAME (or BUCKET_NAME)",
       !region && "PHOTOBOOTH_AWS_REGION (or AWS_REGION)",
       !domain && "NEXT_PUBLIC_CLOUDFRONT_DOMAIN (or CLOUDFRONT_DOMAIN)",
     ].filter(Boolean);
@@ -368,7 +368,7 @@ export interface ListRawPhotosOptions {
 export async function listRawPhotos(
   options: ListRawPhotosOptions = {},
 ): Promise<RawPhoto[]> {
-  const bucket = (options.bucket ?? process.env.BUCKET_NAME)?.trim();
+  const bucket = (options.bucket ?? resolveBucketName())?.trim();
   const region = (options.region ?? resolveAwsRegion())?.trim();
   if (!bucket || !region) return [];
 
