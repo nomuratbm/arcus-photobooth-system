@@ -6,7 +6,7 @@ import { openManagedSession, type ManagedSession } from "@/lib/socket";
 import { requestPresign, uploadJpeg, UploadConflictError } from "@/lib/upload";
 
 /** Default per-photo countdown; operators can pick another COUNTDOWN_OPTIONS value in the booth. */
-export const COUNTDOWN_SECONDS = 5;
+export const COUNTDOWN_SECONDS = 10;
 
 /** Countdown lengths offered in the booth, tuned for different customer arrival rates. */
 export const COUNTDOWN_OPTIONS: readonly number[] = [5, 10];
