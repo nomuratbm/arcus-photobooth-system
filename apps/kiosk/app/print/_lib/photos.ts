@@ -17,7 +17,7 @@ import {
   type Verdict,
 } from "./types";
 import { collectRawPhotos, type RawObject } from "./raw-shots";
-import { resolveAwsRegion } from "../../../lib/aws-config";
+import { resolveAwsCredentials, resolveAwsRegion } from "../../../lib/aws-config";
 
 const FINAL_PREFIX = "final/";
 const RAW_PREFIX = "raw/";
@@ -64,7 +64,7 @@ let sharedS3Region: string | undefined;
 
 function getS3Client(region: string): S3Client {
   if (!sharedS3Client || sharedS3Region !== region) {
-    sharedS3Client = new S3Client({ region });
+    sharedS3Client = new S3Client({ region, credentials: resolveAwsCredentials() });
     sharedS3Region = region;
   }
   return sharedS3Client;
@@ -244,8 +244,15 @@ export async function listProcessedPhotos(
   const domain = normalizeCloudFrontDomain(rawDomain);
 
   if (!bucket || !region || !domain) {
+    // Names only, never values: hosted misconfiguration becomes diagnosable
+    // from the API response alone, without console or log access.
+    const missing = [
+      !bucket && "BUCKET_NAME",
+      !region && "PHOTOBOOTH_AWS_REGION (or AWS_REGION)",
+      !domain && "NEXT_PUBLIC_CLOUDFRONT_DOMAIN (or CLOUDFRONT_DOMAIN)",
+    ].filter(Boolean);
     throw new PrintPhotosError(
-      "Print storage is not configured.",
+      `Print storage is not configured. Missing: ${missing.join(", ")}.`,
       503,
       "NOT_CONFIGURED",
     );
