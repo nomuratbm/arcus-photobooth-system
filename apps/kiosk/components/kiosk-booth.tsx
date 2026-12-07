@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BoothNotice, PhotoResult } from "@/components/photo-result";
+import { BoothNotice, BoothStatus, PhotoResult } from "@/components/photo-result";
 import { CountdownOverlay } from "@/components/countdown-overlay";
 import { FaceGuide } from "@/components/face-guide";
 import { LiveHatOverlay } from "@/components/live-hat-overlay";
@@ -233,6 +233,18 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
           ) : null}
           {showProgress ? (
             <p className="absolute inset-x-6 bottom-6 text-center text-lg">{label}</p>
+          ) : null}
+          {phase.type === "uploading" ? (
+            <BoothStatus
+              title="Sending your photo…"
+              subtitle={`Shot ${phase.shot} of ${SHOT_COUNT}`}
+            />
+          ) : null}
+          {phase.type === "processing" ? (
+            <BoothStatus
+              title="Adding your frame…"
+              subtitle="This takes a few seconds."
+            />
           ) : null}
           {phase.type === "error" ? (
             <BoothNotice message={phase.message} action="Try again" onAction={handleReset} />

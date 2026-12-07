@@ -105,3 +105,25 @@ export function BoothNotice({
     </div>
   );
 }
+
+/**
+ * Full-screen status overlay for in-session waits (uploading, processing).
+ * Different from BoothNotice: has a spinner and no user action.
+ */
+export function BoothStatus({
+  title,
+  subtitle,
+}: {
+  title: string;
+  subtitle?: string;
+}) {
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-black/80 px-8 text-center backdrop-blur-sm">
+      <div className="size-14 animate-spin rounded-full border-4 border-paper/20 border-t-amber" />
+      <div className="space-y-1">
+        <p className="font-display text-3xl text-paper">{title}</p>
+        {subtitle ? <p className="text-paper/70">{subtitle}</p> : null}
+      </div>
+    </div>
+  );
+}
