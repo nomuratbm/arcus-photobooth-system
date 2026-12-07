@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BoothNotice, BoothStatus, PhotoResult } from "@/components/photo-result";
 import { CountdownOverlay } from "@/components/countdown-overlay";
-import { FaceGuide } from "@/components/face-guide";
 import { LiveHatOverlay } from "@/components/live-hat-overlay";
 import {
   COUNTDOWN_OPTIONS,
@@ -227,7 +226,9 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
             <LiveHatOverlay videoRef={videoRef} detectFaces={detectFaces} />
           )}
           {cooldownSeconds > 0 ? <NextPhotoTimer seconds={cooldownSeconds} /> : null}
-          {phase.type === "idle" && cameraReady && cameraError === null ? <FaceGuide /> : null}
+          {/* No centered placement outline on purpose: a centered oval tells one
+              guest to stand alone, which fights the multi-person strip. Positioning
+              feedback comes from the live hints and the smile meter instead. */}
           {phase.type === "countdown" ? (
             <CountdownOverlay seconds={phase.seconds} shot={phase.shot} />
           ) : null}
