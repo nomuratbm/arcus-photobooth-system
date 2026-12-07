@@ -1,0 +1,43 @@
+version: 1
+
+# Amplify Hosting exposes console branch environment variables only to the
+# build shell. A Next.js server component cannot read them from there, by
+# design, so they have to be written into an env file that Next.js loads
+# itself before the build runs (Amplify guide: "Making environment variables
+# accessible to server-side runtimes"). Without this step every server-only
+# variable is invisible to the hosted SSR runtime, which is what left the
+# print desk reporting the passcode and bucket as unconfigured.
+#
+# This app has a console App root (apps/kiosk), so Amplify treats it as a
+# monorepo and REJECTS a single-app `frontend:` spec with:
+#   CustomerError: Monorepo spec provided without "applications" key
+# Hence the `applications` list below, with buildPath "/" pinning the working
+# directory to the repo root and every path written relative to it. There is
+# no package.json at the repo root, so installs and builds must cd into the
+# app first.
+applications:
+  - frontend:
+      phases:
+        preBuild:
+          commands:
+            - cd apps/kiosk && npm ci
+        build:
+          commands:
+            # ">" for the first line keeps the file fresh on rebuilds. grep
+            # exits 1 when a name is absent, so "|| true" keeps the build green
+            # until every variable has been added in the console.
+            - env | grep -e '^NEXT_PUBLIC_' > apps/kiosk/.env.production || true
+            - env | grep -e '^PHOTOBOOTH_' >> apps/kiosk/.env.production || true
+            - env | grep -e '^BUCKET_NAME=' >> apps/kiosk/.env.production || true
+            - env | grep -e '^ADMIN_PASSWORD=' >> apps/kiosk/.env.production || true
+            - cd apps/kiosk && npm run build
+      artifacts:
+        baseDirectory: apps/kiosk/.next
+        files:
+          - '**/*'
+      cache:
+        paths:
+          - apps/kiosk/node_modules/**/*
+          - apps/kiosk/.next/cache/**/*
+      buildPath: /
+    appRoot: apps/kiosk
