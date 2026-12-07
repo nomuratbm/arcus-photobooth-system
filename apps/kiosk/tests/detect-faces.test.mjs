@@ -101,3 +101,46 @@ test('dispose terminates the worker and rejects pending requests', async () => {
   assert.equal(w.terminated, true);
   await assert.rejects(p, /Face detector is closed/);
 });
+
+test('forwards mode and includeSmile options and attaches smileScores when returned', async () => {
+  const w = new MockWorker();
+  const det = createFaceDetector(w);
+  const p = det.detectFaces({ width: 200, height: 600 }, { mode: 'still', includeSmile: true });
+  assert.equal(w.sent[0].msg.mode, 'still');
+  assert.equal(w.sent[0].msg.includeSmile, true);
+
+  w.emit({
+    kind: 'faces',
+    id: w.lastId,
+    width: 200,
+    height: 600,
+    rows: Float32Array.from([...row, ...row.map((v) => v + 1)]),
+    smileScores: Float32Array.from([0.88, 0.12]),
+  });
+
+  const faces = await p;
+  assert.equal(faces.length, 2);
+  assert.equal(faces[0].smileScore, Math.fround(0.88));
+  assert.equal(faces[1].smileScore, Math.fround(0.12));
+});
+
+test('omits smileScore when worker does not return smileScores or length mismatches', async () => {
+  const w = new MockWorker();
+  const det = createFaceDetector(w);
+  const p = det.detectFaces({ width: 200, height: 600 }, { mode: 'live', includeSmile: false });
+  assert.equal(w.sent[0].msg.mode, 'live');
+  assert.equal(w.sent[0].msg.includeSmile, false);
+
+  w.emit({
+    kind: 'faces',
+    id: w.lastId,
+    width: 200,
+    height: 600,
+    rows: Float32Array.from(row),
+    smileScores: Float32Array.from([0.5, 0.6]), // mismatched length
+  });
+
+  const faces = await p;
+  assert.equal(faces.length, 1);
+  assert.equal('smileScore' in faces[0], false);
+});

@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-07T01:31:11.787Z",
+  "generatedAt": "2026-12-07T02:53:20.139Z",
   "prompt": "07 — detector calibration (smile threshold)",
   "codePaths": {
-    "detectorAssets": "apps/kiosk/public/vision (opencv-5.1.0.js + face_detection_yunet_2023mar.onnx)",
+    "detectorAssets": "apps/kiosk/public/vision (opencv-5.1.0.js + face_detection_yunet_2023mar.onnx + facial_expression_recognition_mobilefacenet_2022july_int8.onnx)",
     "decode": "apps/kiosk/lib/vision/detect-faces.ts createFaceDetector",
     "scoring": "shared/scoring computeSmileRatio / checkTurnedFace / verdictFor",
-    "workerParameters": "public/vision/loader.js still-image path"
+    "workerParameters": "public/vision/loader.js still-image path (mode=\"still\", includeSmile=true)"
   },
   "detectorParams": {
     "detectionMaxEdge": 640,
@@ -13,7 +13,7 @@
     "nmsThreshold": 0.3,
     "topK": 5000
   },
-  "configuredSmileThreshold": 0.8,
+  "configuredSmileThreshold": 0.5,
   "sampleSet": {
     "dir": "assets/test/sample-set-1",
     "files": 46,
@@ -26,131 +26,131 @@
       "a7180b67-6330-4df4-8288-080ac39813d3-3.jpg"
     ],
     "perFaceRatio": {
-      "min": 0.7391,
-      "p25": 0.8264,
-      "median": 0.8504,
-      "p75": 0.8705,
-      "p90": 0.8888,
-      "max": 0.9357
+      "min": 0,
+      "p25": 0.0755,
+      "median": 0.8869,
+      "p75": 0.9995,
+      "p90": 1,
+      "max": 1
     },
     "sessionMeanRatio": {
-      "min": 0.8279,
-      "p25": 0.839,
-      "median": 0.8457,
-      "p75": 0.8559,
-      "p90": 0.8668,
-      "max": 0.928
+      "min": 0.3335,
+      "p25": 0.5237,
+      "median": 0.6842,
+      "p75": 0.7708,
+      "p90": 0.9654,
+      "max": 1
     },
     "sortedPerFaceRatios": [
-      0.7391,
-      0.7507,
-      0.7589,
-      0.7713,
-      0.78,
-      0.7828,
-      0.7859,
-      0.7867,
-      0.7899,
-      0.791,
-      0.7998,
-      0.7998,
-      0.8011,
-      0.8015,
-      0.8037,
-      0.8042,
-      0.8058,
-      0.8071,
-      0.8094,
-      0.81,
-      0.8106,
-      0.8127,
-      0.8158,
-      0.8159,
-      0.8165,
-      0.8185,
-      0.8199,
-      0.8264,
-      0.8282,
-      0.8298,
-      0.83,
-      0.8305,
-      0.8305,
-      0.8335,
-      0.8351,
-      0.8352,
-      0.8352,
-      0.8359,
-      0.8397,
-      0.84,
-      0.8404,
-      0.8408,
-      0.8415,
-      0.8417,
-      0.8423,
-      0.8437,
-      0.8445,
-      0.8453,
-      0.8464,
-      0.8468,
-      0.8482,
-      0.8487,
-      0.85,
-      0.8504,
-      0.8504,
-      0.8504,
-      0.8505,
-      0.8507,
-      0.853,
-      0.8536,
-      0.8538,
-      0.8544,
-      0.8551,
-      0.8551,
-      0.8564,
-      0.8569,
-      0.8579,
-      0.8592,
-      0.8595,
-      0.8597,
-      0.8621,
-      0.8623,
-      0.8625,
-      0.8636,
-      0.8636,
-      0.8646,
-      0.8649,
-      0.8659,
-      0.8669,
-      0.867,
-      0.8703,
-      0.8705,
-      0.8717,
-      0.8717,
-      0.8721,
-      0.8735,
-      0.8749,
-      0.875,
-      0.875,
-      0.8772,
-      0.878,
-      0.8795,
-      0.8803,
-      0.8833,
-      0.8866,
-      0.8871,
-      0.8872,
-      0.8888,
-      0.8889,
-      0.8927,
-      0.8927,
-      0.895,
-      0.9003,
-      0.901,
-      0.9102,
-      0.9152,
-      0.9186,
-      0.9296,
-      0.9357
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0.0002,
+      0.0003,
+      0.0003,
+      0.0004,
+      0.0007,
+      0.0007,
+      0.0008,
+      0.0009,
+      0.003,
+      0.0034,
+      0.005,
+      0.0071,
+      0.0088,
+      0.0219,
+      0.0219,
+      0.0287,
+      0.0589,
+      0.0638,
+      0.0737,
+      0.0755,
+      0.0846,
+      0.0889,
+      0.1148,
+      0.1665,
+      0.2509,
+      0.3544,
+      0.3828,
+      0.3955,
+      0.4809,
+      0.4819,
+      0.5096,
+      0.5163,
+      0.5428,
+      0.5895,
+      0.6034,
+      0.6989,
+      0.7262,
+      0.7494,
+      0.7494,
+      0.7822,
+      0.7913,
+      0.8186,
+      0.8267,
+      0.8272,
+      0.847,
+      0.8867,
+      0.8869,
+      0.8898,
+      0.8898,
+      0.9057,
+      0.9169,
+      0.9228,
+      0.9583,
+      0.9633,
+      0.968,
+      0.973,
+      0.975,
+      0.9806,
+      0.9879,
+      0.9886,
+      0.9916,
+      0.992,
+      0.9931,
+      0.9933,
+      0.9958,
+      0.9962,
+      0.997,
+      0.998,
+      0.9983,
+      0.9987,
+      0.9988,
+      0.999,
+      0.9991,
+      0.9995,
+      0.9997,
+      0.9998,
+      0.9998,
+      0.9998,
+      0.9999,
+      0.9999,
+      0.9999,
+      0.9999,
+      0.9999,
+      0.9999,
+      0.9999,
+      0.9999,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
     ]
   },
   "images": [
@@ -194,7 +194,7 @@
               "y": 212.5755
             }
           },
-          "smileRatio": 0.8408,
+          "smileRatio": 0.9998,
           "turnedFaceRatio": 0.5056,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -229,10 +229,10 @@
               "y": 255.6726
             }
           },
-          "smileRatio": 0.8158,
+          "smileRatio": 0.0034,
           "turnedFaceRatio": 0.5955,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.895,
@@ -264,7 +264,7 @@
               "y": 210.8782
             }
           },
-          "smileRatio": 0.8592,
+          "smileRatio": 0.9916,
           "turnedFaceRatio": 0.4558,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -311,10 +311,10 @@
               "y": 270.6485
             }
           },
-          "smileRatio": 0.875,
+          "smileRatio": 0.0002,
           "turnedFaceRatio": 0.6059,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.9241,
@@ -346,7 +346,7 @@
               "y": 278.983
             }
           },
-          "smileRatio": 0.8636,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.5361,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -381,7 +381,7 @@
               "y": 306.7344
             }
           },
-          "smileRatio": 0.7589,
+          "smileRatio": 0.0287,
           "turnedFaceRatio": 0.5417,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "naughty"
@@ -428,10 +428,10 @@
               "y": 198.6558
             }
           },
-          "smileRatio": 0.8453,
+          "smileRatio": 0.0737,
           "turnedFaceRatio": 0.4888,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.9111,
@@ -463,7 +463,7 @@
               "y": 207.4163
             }
           },
-          "smileRatio": 0.7391,
+          "smileRatio": 0.0007,
           "turnedFaceRatio": 1.2492,
           "usableForScoring": false,
           "verdictAtConfiguredThreshold": "naughty"
@@ -498,7 +498,7 @@
               "y": 220.8743
             }
           },
-          "smileRatio": 0.7859,
+          "smileRatio": 0.0846,
           "turnedFaceRatio": 0.8495,
           "usableForScoring": false,
           "verdictAtConfiguredThreshold": "naughty"
@@ -545,7 +545,7 @@
               "y": 403.8821
             }
           },
-          "smileRatio": 0.8625,
+          "smileRatio": 0.9999,
           "turnedFaceRatio": 0.5117,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -580,7 +580,7 @@
               "y": 271.3571
             }
           },
-          "smileRatio": 0.8165,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.5406,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -615,7 +615,7 @@
               "y": 383.6861
             }
           },
-          "smileRatio": 0.7828,
+          "smileRatio": 0.1665,
           "turnedFaceRatio": 0.5907,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "naughty"
@@ -662,7 +662,7 @@
               "y": 268.2177
             }
           },
-          "smileRatio": 0.8352,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.5311,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -697,7 +697,7 @@
               "y": 384.6754
             }
           },
-          "smileRatio": 0.8564,
+          "smileRatio": 0.9987,
           "turnedFaceRatio": 0.5842,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -732,7 +732,7 @@
               "y": 372.672
             }
           },
-          "smileRatio": 0.8623,
+          "smileRatio": 0.9583,
           "turnedFaceRatio": 0.5576,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -779,7 +779,7 @@
               "y": 408.9554
             }
           },
-          "smileRatio": 0.8185,
+          "smileRatio": 0.9806,
           "turnedFaceRatio": 0.5474,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -814,7 +814,7 @@
               "y": 268.1374
             }
           },
-          "smileRatio": 0.8199,
+          "smileRatio": 0.9999,
           "turnedFaceRatio": 0.5647,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -861,7 +861,7 @@
               "y": 450.0318
             }
           },
-          "smileRatio": 0.9357,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.5745,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -908,7 +908,7 @@
               "y": 437.7836
             }
           },
-          "smileRatio": 0.9296,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.5788,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -955,7 +955,7 @@
               "y": 449.1369
             }
           },
-          "smileRatio": 0.9186,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.5784,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1002,7 +1002,7 @@
               "y": 274.2382
             }
           },
-          "smileRatio": 0.8042,
+          "smileRatio": 0.999,
           "turnedFaceRatio": 0.5043,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1037,7 +1037,7 @@
               "y": 285.9917
             }
           },
-          "smileRatio": 0.8504,
+          "smileRatio": 0.5428,
           "turnedFaceRatio": 0.5435,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1072,7 +1072,7 @@
               "y": 283.2975
             }
           },
-          "smileRatio": 0.8464,
+          "smileRatio": 0.9958,
           "turnedFaceRatio": 0.5832,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1119,7 +1119,7 @@
               "y": 262.9109
             }
           },
-          "smileRatio": 0.85,
+          "smileRatio": 0.9886,
           "turnedFaceRatio": 0.5958,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1154,7 +1154,7 @@
               "y": 295.8198
             }
           },
-          "smileRatio": 0.8659,
+          "smileRatio": 0.997,
           "turnedFaceRatio": 0.5398,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1189,7 +1189,7 @@
               "y": 305.4111
             }
           },
-          "smileRatio": 0.8888,
+          "smileRatio": 0.847,
           "turnedFaceRatio": 0.601,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1236,10 +1236,10 @@
               "y": 285.4107
             }
           },
-          "smileRatio": 0.8487,
+          "smileRatio": 0.005,
           "turnedFaceRatio": 0.603,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.9173,
@@ -1271,7 +1271,7 @@
               "y": 279.8917
             }
           },
-          "smileRatio": 0.8551,
+          "smileRatio": 0.8867,
           "turnedFaceRatio": 0.5791,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1306,10 +1306,10 @@
               "y": 325.5824
             }
           },
-          "smileRatio": 0.8507,
+          "smileRatio": 0.0755,
           "turnedFaceRatio": 0.5746,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         }
       ]
     },
@@ -1353,7 +1353,7 @@
               "y": 447.4763
             }
           },
-          "smileRatio": 0.8721,
+          "smileRatio": 0.9983,
           "turnedFaceRatio": 0.5734,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1388,7 +1388,7 @@
               "y": 268.3893
             }
           },
-          "smileRatio": 0.8037,
+          "smileRatio": 0.973,
           "turnedFaceRatio": 0.5884,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1423,7 +1423,7 @@
               "y": 241.0435
             }
           },
-          "smileRatio": 0.8504,
+          "smileRatio": 0.9962,
           "turnedFaceRatio": 0.5192,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1458,10 +1458,10 @@
               "y": 231.5488
             }
           },
-          "smileRatio": 0.78,
+          "smileRatio": 0.9999,
           "turnedFaceRatio": 0.814,
           "usableForScoring": false,
-          "verdictAtConfiguredThreshold": "naughty"
+          "verdictAtConfiguredThreshold": "nice"
         },
         {
           "confidence": 0.9043,
@@ -1493,7 +1493,7 @@
               "y": 287.4742
             }
           },
-          "smileRatio": 0.8159,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.5596,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1540,7 +1540,7 @@
               "y": 229.3609
             }
           },
-          "smileRatio": 0.8705,
+          "smileRatio": 0.9998,
           "turnedFaceRatio": 0.5409,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1575,7 +1575,7 @@
               "y": 467.0799
             }
           },
-          "smileRatio": 0.8803,
+          "smileRatio": 0.998,
           "turnedFaceRatio": 0.5861,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1610,10 +1610,10 @@
               "y": 267.7748
             }
           },
-          "smileRatio": 0.875,
+          "smileRatio": 0.0009,
           "turnedFaceRatio": 0.6659,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.9027,
@@ -1645,7 +1645,7 @@
               "y": 268.1846
             }
           },
-          "smileRatio": 0.7713,
+          "smileRatio": 0.0889,
           "turnedFaceRatio": 0.6545,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "naughty"
@@ -1680,7 +1680,7 @@
               "y": 235.001
             }
           },
-          "smileRatio": 0.8404,
+          "smileRatio": 0.9879,
           "turnedFaceRatio": 0.8149,
           "usableForScoring": false,
           "verdictAtConfiguredThreshold": "nice"
@@ -1727,10 +1727,10 @@
               "y": 228.2269
             }
           },
-          "smileRatio": 0.8703,
+          "smileRatio": 0.0589,
           "turnedFaceRatio": 0.4787,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.9228,
@@ -1762,7 +1762,7 @@
               "y": 272.7294
             }
           },
-          "smileRatio": 0.878,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.7162,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1797,7 +1797,7 @@
               "y": 464.4095
             }
           },
-          "smileRatio": 0.8127,
+          "smileRatio": 0.9999,
           "turnedFaceRatio": 0.5666,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1832,10 +1832,10 @@
               "y": 222.3702
             }
           },
-          "smileRatio": 0.8795,
+          "smileRatio": 0.4809,
           "turnedFaceRatio": 0.6225,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.9115,
@@ -1867,7 +1867,7 @@
               "y": 275.2288
             }
           },
-          "smileRatio": 0.8058,
+          "smileRatio": 0.968,
           "turnedFaceRatio": 0.4729,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1914,10 +1914,10 @@
               "y": 330.0043
             }
           },
-          "smileRatio": 0.8305,
+          "smileRatio": 0.0003,
           "turnedFaceRatio": 0.6287,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.894,
@@ -1949,7 +1949,7 @@
               "y": 346.4344
             }
           },
-          "smileRatio": 0.8717,
+          "smileRatio": 0.7494,
           "turnedFaceRatio": 0.4802,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -1996,10 +1996,10 @@
               "y": 330.0043
             }
           },
-          "smileRatio": 0.8305,
+          "smileRatio": 0.0003,
           "turnedFaceRatio": 0.6287,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.894,
@@ -2031,7 +2031,7 @@
               "y": 346.4344
             }
           },
-          "smileRatio": 0.8717,
+          "smileRatio": 0.7494,
           "turnedFaceRatio": 0.4802,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -2078,7 +2078,7 @@
               "y": 341.6721
             }
           },
-          "smileRatio": 0.8636,
+          "smileRatio": 0.7822,
           "turnedFaceRatio": 0.5473,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -2125,7 +2125,7 @@
               "y": 514.3795
             }
           },
-          "smileRatio": 0.8889,
+          "smileRatio": 0.6989,
           "turnedFaceRatio": 0.6367,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -2160,7 +2160,7 @@
               "y": 269.692
             }
           },
-          "smileRatio": 0.8264,
+          "smileRatio": 0.7913,
           "turnedFaceRatio": 0.589,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -2207,7 +2207,7 @@
               "y": 205.1011
             }
           },
-          "smileRatio": 0.9152,
+          "smileRatio": 0.9999,
           "turnedFaceRatio": 0.5181,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -2242,10 +2242,10 @@
               "y": 362.8587
             }
           },
-          "smileRatio": 0.8595,
+          "smileRatio": 0.0638,
           "turnedFaceRatio": 0.584,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.8889,
@@ -2277,10 +2277,10 @@
               "y": 336.4518
             }
           },
-          "smileRatio": 0.81,
+          "smileRatio": 0.3828,
           "turnedFaceRatio": 0.6957,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         }
       ]
     },
@@ -2324,7 +2324,7 @@
               "y": 358.8762
             }
           },
-          "smileRatio": 0.8415,
+          "smileRatio": 0.5163,
           "turnedFaceRatio": 0.7549,
           "usableForScoring": false,
           "verdictAtConfiguredThreshold": "nice"
@@ -2359,7 +2359,7 @@
               "y": 225.0888
             }
           },
-          "smileRatio": 0.8445,
+          "smileRatio": 0.9169,
           "turnedFaceRatio": 0.5324,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -2394,7 +2394,7 @@
               "y": 280.3186
             }
           },
-          "smileRatio": 0.83,
+          "smileRatio": 0.6034,
           "turnedFaceRatio": 0.607,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -2441,7 +2441,7 @@
               "y": 343.2618
             }
           },
-          "smileRatio": 0.8735,
+          "smileRatio": 0.9997,
           "turnedFaceRatio": 0.5466,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -2476,7 +2476,7 @@
               "y": 211.9157
             }
           },
-          "smileRatio": 0.8621,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.4802,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -2511,7 +2511,7 @@
               "y": 271.079
             }
           },
-          "smileRatio": 0.7867,
+          "smileRatio": 0.2509,
           "turnedFaceRatio": 0.5873,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "naughty"
@@ -2558,7 +2558,7 @@
               "y": 234.7313
             }
           },
-          "smileRatio": 0.84,
+          "smileRatio": 0.9991,
           "turnedFaceRatio": 0.4995,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -2605,10 +2605,10 @@
               "y": 243.0859
             }
           },
-          "smileRatio": 0.895,
+          "smileRatio": 0.3544,
           "turnedFaceRatio": 0.5488,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         }
       ]
     },
@@ -2652,7 +2652,7 @@
               "y": 229.7594
             }
           },
-          "smileRatio": 0.8772,
+          "smileRatio": 0.9228,
           "turnedFaceRatio": 0.5576,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -2699,10 +2699,10 @@
               "y": 330.2557
             }
           },
-          "smileRatio": 0.8927,
+          "smileRatio": 0.0219,
           "turnedFaceRatio": 0.578,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.8974,
@@ -2734,10 +2734,10 @@
               "y": 347.3794
             }
           },
-          "smileRatio": 0.7998,
+          "smileRatio": 0.8898,
           "turnedFaceRatio": 0.6638,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "naughty"
+          "verdictAtConfiguredThreshold": "nice"
         }
       ]
     },
@@ -2781,10 +2781,10 @@
               "y": 330.2557
             }
           },
-          "smileRatio": 0.8927,
+          "smileRatio": 0.0219,
           "turnedFaceRatio": 0.578,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.8974,
@@ -2816,10 +2816,10 @@
               "y": 347.3794
             }
           },
-          "smileRatio": 0.7998,
+          "smileRatio": 0.8898,
           "turnedFaceRatio": 0.6638,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "naughty"
+          "verdictAtConfiguredThreshold": "nice"
         }
       ]
     },
@@ -2863,7 +2863,7 @@
               "y": 284.2989
             }
           },
-          "smileRatio": 0.8871,
+          "smileRatio": 0.8186,
           "turnedFaceRatio": 0.5446,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -2898,7 +2898,7 @@
               "y": 292.0609
             }
           },
-          "smileRatio": 0.7507,
+          "smileRatio": 0.0004,
           "turnedFaceRatio": 0.5675,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "naughty"
@@ -2945,10 +2945,10 @@
               "y": 296.4016
             }
           },
-          "smileRatio": 0.8352,
+          "smileRatio": 0.4819,
           "turnedFaceRatio": 0.5721,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.9136,
@@ -2980,7 +2980,7 @@
               "y": 324.3953
             }
           },
-          "smileRatio": 0.8282,
+          "smileRatio": 0.992,
           "turnedFaceRatio": 0.5746,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3027,7 +3027,7 @@
               "y": 275.9206
             }
           },
-          "smileRatio": 0.853,
+          "smileRatio": 0.9999,
           "turnedFaceRatio": 0.5902,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3074,10 +3074,10 @@
               "y": 349.6869
             }
           },
-          "smileRatio": 0.8335,
+          "smileRatio": 0.003,
           "turnedFaceRatio": 0.6357,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         }
       ]
     },
@@ -3121,10 +3121,10 @@
               "y": 380.2916
             }
           },
-          "smileRatio": 0.8351,
+          "smileRatio": 0.0008,
           "turnedFaceRatio": 0.5543,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         }
       ]
     },
@@ -3168,7 +3168,7 @@
               "y": 201.6158
             }
           },
-          "smileRatio": 0.8468,
+          "smileRatio": 0.9933,
           "turnedFaceRatio": 0.5491,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3203,7 +3203,7 @@
               "y": 272.4708
             }
           },
-          "smileRatio": 0.8359,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.5317,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3238,7 +3238,7 @@
               "y": 417.191
             }
           },
-          "smileRatio": 0.8423,
+          "smileRatio": 0.8267,
           "turnedFaceRatio": 0.585,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3273,7 +3273,7 @@
               "y": 287.41
             }
           },
-          "smileRatio": 0.8071,
+          "smileRatio": 0.5895,
           "turnedFaceRatio": 0.6096,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3320,10 +3320,10 @@
               "y": 202.7509
             }
           },
-          "smileRatio": 0.8298,
+          "smileRatio": 0.3955,
           "turnedFaceRatio": 0.5564,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.9149,
@@ -3355,10 +3355,10 @@
               "y": 404.7784
             }
           },
-          "smileRatio": 0.8646,
+          "smileRatio": 0.1148,
           "turnedFaceRatio": 0.57,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.9066,
@@ -3390,7 +3390,7 @@
               "y": 230.413
             }
           },
-          "smileRatio": 0.8397,
+          "smileRatio": 0.5096,
           "turnedFaceRatio": 0.5568,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3425,7 +3425,7 @@
               "y": 291.2788
             }
           },
-          "smileRatio": 0.8579,
+          "smileRatio": 0.9057,
           "turnedFaceRatio": 0.6048,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3472,7 +3472,7 @@
               "y": 371.676
             }
           },
-          "smileRatio": 0.8437,
+          "smileRatio": 0.9633,
           "turnedFaceRatio": 0.5366,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3507,7 +3507,7 @@
               "y": 218.3434
             }
           },
-          "smileRatio": 0.8106,
+          "smileRatio": 0.9988,
           "turnedFaceRatio": 0.5257,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3542,7 +3542,7 @@
               "y": 259.5804
             }
           },
-          "smileRatio": 0.9102,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.5962,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3577,7 +3577,7 @@
               "y": 222.6639
             }
           },
-          "smileRatio": 0.8872,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.5638,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3635,7 +3635,7 @@
               "y": 190.8722
             }
           },
-          "smileRatio": 0.8536,
+          "smileRatio": 0.8869,
           "turnedFaceRatio": 0.5614,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3693,7 +3693,7 @@
               "y": 288.25
             }
           },
-          "smileRatio": 0.8597,
+          "smileRatio": 0.9999,
           "turnedFaceRatio": 0.5187,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3728,10 +3728,10 @@
               "y": 289.0482
             }
           },
-          "smileRatio": 0.901,
+          "smileRatio": 0,
           "turnedFaceRatio": 0.56,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.93,
@@ -3763,7 +3763,7 @@
               "y": 380.6168
             }
           },
-          "smileRatio": 0.8669,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.4945,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3798,10 +3798,10 @@
               "y": 328.4236
             }
           },
-          "smileRatio": 0.9003,
+          "smileRatio": 0.0088,
           "turnedFaceRatio": 0.5584,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.9215,
@@ -3833,10 +3833,10 @@
               "y": 319.9273
             }
           },
-          "smileRatio": 0.8011,
+          "smileRatio": 0,
           "turnedFaceRatio": 0.5015,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         }
       ]
     },
@@ -3880,10 +3880,10 @@
               "y": 319.8145
             }
           },
-          "smileRatio": 0.8551,
+          "smileRatio": 0,
           "turnedFaceRatio": 0.6063,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.9316,
@@ -3915,7 +3915,7 @@
               "y": 284.8298
             }
           },
-          "smileRatio": 0.8866,
+          "smileRatio": 0.9998,
           "turnedFaceRatio": 0.5355,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -3950,7 +3950,7 @@
               "y": 317.935
             }
           },
-          "smileRatio": 0.7899,
+          "smileRatio": 0.0007,
           "turnedFaceRatio": 0.614,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "naughty"
@@ -3985,7 +3985,7 @@
               "y": 443.1726
             }
           },
-          "smileRatio": 0.8569,
+          "smileRatio": 0.9931,
           "turnedFaceRatio": 0.5569,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -4020,10 +4020,10 @@
               "y": 341.9623
             }
           },
-          "smileRatio": 0.867,
+          "smileRatio": 0,
           "turnedFaceRatio": 0.5298,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         }
       ]
     },
@@ -4067,10 +4067,10 @@
               "y": 368.602
             }
           },
-          "smileRatio": 0.8749,
+          "smileRatio": 0,
           "turnedFaceRatio": 0.5643,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.9358,
@@ -4102,7 +4102,7 @@
               "y": 290.8349
             }
           },
-          "smileRatio": 0.8505,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.5084,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -4137,10 +4137,10 @@
               "y": 295.6184
             }
           },
-          "smileRatio": 0.8538,
+          "smileRatio": 0,
           "turnedFaceRatio": 0.5643,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.9269,
@@ -4172,10 +4172,10 @@
               "y": 320.1451
             }
           },
-          "smileRatio": 0.8482,
+          "smileRatio": 0,
           "turnedFaceRatio": 0.5099,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         },
         {
           "confidence": 0.9131,
@@ -4207,10 +4207,10 @@
               "y": 346.3956
             }
           },
-          "smileRatio": 0.8544,
+          "smileRatio": 0,
           "turnedFaceRatio": 0.5443,
           "usableForScoring": true,
-          "verdictAtConfiguredThreshold": "nice"
+          "verdictAtConfiguredThreshold": "naughty"
         }
       ]
     },
@@ -4254,7 +4254,7 @@
               "y": 194.3153
             }
           },
-          "smileRatio": 0.8649,
+          "smileRatio": 1,
           "turnedFaceRatio": 0.5339,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -4289,7 +4289,7 @@
               "y": 275.757
             }
           },
-          "smileRatio": 0.8015,
+          "smileRatio": 0.9995,
           "turnedFaceRatio": 0.5358,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -4336,7 +4336,7 @@
               "y": 181.1466
             }
           },
-          "smileRatio": 0.8504,
+          "smileRatio": 0.9999,
           "turnedFaceRatio": 0.4963,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -4371,7 +4371,7 @@
               "y": 280.3642
             }
           },
-          "smileRatio": 0.8417,
+          "smileRatio": 0.975,
           "turnedFaceRatio": 0.5084,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -4418,7 +4418,7 @@
               "y": 278.568
             }
           },
-          "smileRatio": 0.8833,
+          "smileRatio": 0.8272,
           "turnedFaceRatio": 0.5578,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -4465,7 +4465,7 @@
               "y": 275.4679
             }
           },
-          "smileRatio": 0.791,
+          "smileRatio": 0.0071,
           "turnedFaceRatio": 0.4577,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "naughty"
@@ -4512,7 +4512,7 @@
               "y": 280.0739
             }
           },
-          "smileRatio": 0.8094,
+          "smileRatio": 0.7262,
           "turnedFaceRatio": 0.5104,
           "usableForScoring": true,
           "verdictAtConfiguredThreshold": "nice"
@@ -4528,21 +4528,21 @@
         {
           "file": "1a75e9f0-0cc4-479c-b1c4-d23de62ca635-1.jpg",
           "captureIndex": 1,
-          "ratio": 0.8386
+          "ratio": 0.6649
         },
         {
           "file": "1a75e9f0-0cc4-479c-b1c4-d23de62ca635-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.8325
+          "ratio": 0.343
         },
         {
           "file": "1a75e9f0-0cc4-479c-b1c4-d23de62ca635-3.jpg",
           "captureIndex": 3,
-          "ratio": 0.8453
+          "ratio": 0.0737
         }
       ],
-      "sessionMeanRatio": 0.8388,
-      "verdictAtConfiguredThreshold": "nice"
+      "sessionMeanRatio": 0.3605,
+      "verdictAtConfiguredThreshold": "naughty"
     },
     {
       "sessionId": "20eb4854-ebd5-4236-a796-a7d7a77ff049",
@@ -4551,20 +4551,20 @@
         {
           "file": "20eb4854-ebd5-4236-a796-a7d7a77ff049-1.jpg",
           "captureIndex": 1,
-          "ratio": 0.8206
+          "ratio": 0.7221
         },
         {
           "file": "20eb4854-ebd5-4236-a796-a7d7a77ff049-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.8513
+          "ratio": 0.9857
         },
         {
           "file": "20eb4854-ebd5-4236-a796-a7d7a77ff049-3.jpg",
           "captureIndex": 3,
-          "ratio": 0.8192
+          "ratio": 0.9903
         }
       ],
-      "sessionMeanRatio": 0.8304,
+      "sessionMeanRatio": 0.8994,
       "verdictAtConfiguredThreshold": "nice"
     },
     {
@@ -4574,20 +4574,20 @@
         {
           "file": "333aa72c-ad8f-46ad-9fe1-645424cf8653-1.jpg",
           "captureIndex": 1,
-          "ratio": 0.9357
+          "ratio": 1
         },
         {
           "file": "333aa72c-ad8f-46ad-9fe1-645424cf8653-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.9296
+          "ratio": 1
         },
         {
           "file": "333aa72c-ad8f-46ad-9fe1-645424cf8653-3.jpg",
           "captureIndex": 3,
-          "ratio": 0.9186
+          "ratio": 1
         }
       ],
-      "sessionMeanRatio": 0.928,
+      "sessionMeanRatio": 1,
       "verdictAtConfiguredThreshold": "nice"
     },
     {
@@ -4597,20 +4597,20 @@
         {
           "file": "430683d5-2859-4a02-b6ac-e77f8d0d3baf-1.jpg",
           "captureIndex": 1,
-          "ratio": 0.8337
+          "ratio": 0.8459
         },
         {
           "file": "430683d5-2859-4a02-b6ac-e77f8d0d3baf-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.8682
+          "ratio": 0.9442
         },
         {
           "file": "430683d5-2859-4a02-b6ac-e77f8d0d3baf-3.jpg",
           "captureIndex": 3,
-          "ratio": 0.8515
+          "ratio": 0.3224
         }
       ],
-      "sessionMeanRatio": 0.8511,
+      "sessionMeanRatio": 0.7042,
       "verdictAtConfiguredThreshold": "nice"
     },
     {
@@ -4620,20 +4620,20 @@
         {
           "file": "459da46d-6041-4459-a6c4-27a085faa421-1.jpg",
           "captureIndex": 1,
-          "ratio": 0.8355
+          "ratio": 0.9919
         },
         {
           "file": "459da46d-6041-4459-a6c4-27a085faa421-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.8493
+          "ratio": 0.5219
         },
         {
           "file": "459da46d-6041-4459-a6c4-27a085faa421-3.jpg",
           "captureIndex": 3,
-          "ratio": 0.8493
+          "ratio": 0.7015
         }
       ],
-      "sessionMeanRatio": 0.8447,
+      "sessionMeanRatio": 0.7384,
       "verdictAtConfiguredThreshold": "nice"
     },
     {
@@ -4643,20 +4643,20 @@
         {
           "file": "4aee4a4c-5445-4d15-8d05-e2c09dde42db-1.jpg",
           "captureIndex": 1,
-          "ratio": 0.8511
+          "ratio": 0.3748
         },
         {
           "file": "4aee4a4c-5445-4d15-8d05-e2c09dde42db-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.8636
+          "ratio": 0.7822
         },
         {
           "file": "4aee4a4c-5445-4d15-8d05-e2c09dde42db-3.jpg",
           "captureIndex": 3,
-          "ratio": 0.8577
+          "ratio": 0.7451
         }
       ],
-      "sessionMeanRatio": 0.8575,
+      "sessionMeanRatio": 0.634,
       "verdictAtConfiguredThreshold": "nice"
     },
     {
@@ -4666,20 +4666,20 @@
         {
           "file": "649c534e-b60a-42c9-ba86-f9792707419a-1.jpg",
           "captureIndex": 1,
-          "ratio": 0.8616
+          "ratio": 0.4822
         },
         {
           "file": "649c534e-b60a-42c9-ba86-f9792707419a-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.8373
+          "ratio": 0.7602
         },
         {
           "file": "649c534e-b60a-42c9-ba86-f9792707419a-3.jpg",
           "captureIndex": 3,
-          "ratio": 0.8408
+          "ratio": 0.7502
         }
       ],
-      "sessionMeanRatio": 0.8466,
+      "sessionMeanRatio": 0.6642,
       "verdictAtConfiguredThreshold": "nice"
     },
     {
@@ -4689,20 +4689,20 @@
         {
           "file": "89d3b047-9a4a-4fe0-8cd7-d3be970de65d-1.jpg",
           "captureIndex": 1,
-          "ratio": 0.84
+          "ratio": 0.9991
         },
         {
           "file": "89d3b047-9a4a-4fe0-8cd7-d3be970de65d-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.895
+          "ratio": 0.3544
         },
         {
           "file": "89d3b047-9a4a-4fe0-8cd7-d3be970de65d-3.jpg",
           "captureIndex": 3,
-          "ratio": 0.8772
+          "ratio": 0.9228
         }
       ],
-      "sessionMeanRatio": 0.8707,
+      "sessionMeanRatio": 0.7588,
       "verdictAtConfiguredThreshold": "nice"
     },
     {
@@ -4712,20 +4712,20 @@
         {
           "file": "8b118731-eac6-4065-8f02-c616263fb575-1.jpg",
           "captureIndex": 1,
-          "ratio": 0.8463
+          "ratio": 0.4559
         },
         {
           "file": "8b118731-eac6-4065-8f02-c616263fb575-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.8189
+          "ratio": 0.4095
         },
         {
           "file": "8b118731-eac6-4065-8f02-c616263fb575-3.jpg",
           "captureIndex": 3,
-          "ratio": 0.8317
+          "ratio": 0.737
         }
       ],
-      "sessionMeanRatio": 0.8323,
+      "sessionMeanRatio": 0.5341,
       "verdictAtConfiguredThreshold": "nice"
     },
     {
@@ -4735,21 +4735,21 @@
         {
           "file": "915dd35d-e27a-4a21-b9d0-c7b9bfe54de7-1.jpg",
           "captureIndex": 1,
-          "ratio": 0.853
+          "ratio": 0.9999
         },
         {
           "file": "915dd35d-e27a-4a21-b9d0-c7b9bfe54de7-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.8335
+          "ratio": 0.003
         },
         {
           "file": "915dd35d-e27a-4a21-b9d0-c7b9bfe54de7-3.jpg",
           "captureIndex": 3,
-          "ratio": 0.8351
+          "ratio": 0.0008
         }
       ],
-      "sessionMeanRatio": 0.8405,
-      "verdictAtConfiguredThreshold": "nice"
+      "sessionMeanRatio": 0.3346,
+      "verdictAtConfiguredThreshold": "naughty"
     },
     {
       "sessionId": "93a96c0b-89c9-4d92-a3d3-d47fb6b747e1",
@@ -4758,20 +4758,20 @@
         {
           "file": "93a96c0b-89c9-4d92-a3d3-d47fb6b747e1-1.jpg",
           "captureIndex": 1,
-          "ratio": 0.833
+          "ratio": 0.8524
         },
         {
           "file": "93a96c0b-89c9-4d92-a3d3-d47fb6b747e1-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.848
+          "ratio": 0.4814
         },
         {
           "file": "93a96c0b-89c9-4d92-a3d3-d47fb6b747e1-3.jpg",
           "captureIndex": 3,
-          "ratio": 0.8629
+          "ratio": 0.9905
         }
       ],
-      "sessionMeanRatio": 0.848,
+      "sessionMeanRatio": 0.7748,
       "verdictAtConfiguredThreshold": "nice"
     },
     {
@@ -4786,7 +4786,7 @@
         {
           "file": "a7180b67-6330-4df4-8288-080ac39813d3-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.8536
+          "ratio": 0.8869
         },
         {
           "file": "a7180b67-6330-4df4-8288-080ac39813d3-3.jpg",
@@ -4804,21 +4804,21 @@
         {
           "file": "a80e8a0a-5e85-4fca-88c5-ac7e4e92bae0-1.jpg",
           "captureIndex": 1,
-          "ratio": 0.8658
+          "ratio": 0.4017
         },
         {
           "file": "a80e8a0a-5e85-4fca-88c5-ac7e4e92bae0-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.8511
+          "ratio": 0.3987
         },
         {
           "file": "a80e8a0a-5e85-4fca-88c5-ac7e4e92bae0-3.jpg",
           "captureIndex": 3,
-          "ratio": 0.8564
+          "ratio": 0.2
         }
       ],
-      "sessionMeanRatio": 0.8578,
-      "verdictAtConfiguredThreshold": "nice"
+      "sessionMeanRatio": 0.3335,
+      "verdictAtConfiguredThreshold": "naughty"
     },
     {
       "sessionId": "ae0c3835-7a7e-41bc-bcaa-ce9391ed3b66",
@@ -4827,15 +4827,15 @@
         {
           "file": "ae0c3835-7a7e-41bc-bcaa-ce9391ed3b66-1.jpg",
           "captureIndex": 1,
-          "ratio": 0.8332
+          "ratio": 0.9998
         },
         {
           "file": "ae0c3835-7a7e-41bc-bcaa-ce9391ed3b66-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.8461
+          "ratio": 0.9875
         }
       ],
-      "sessionMeanRatio": 0.8397,
+      "sessionMeanRatio": 0.9937,
       "verdictAtConfiguredThreshold": "nice"
     },
     {
@@ -4845,20 +4845,20 @@
         {
           "file": "b225f25f-2e31-4058-88e3-0ec99dc8ffce-1.jpg",
           "captureIndex": 1,
-          "ratio": 0.8833
+          "ratio": 0.8272
         },
         {
           "file": "b225f25f-2e31-4058-88e3-0ec99dc8ffce-2.jpg",
           "captureIndex": 2,
-          "ratio": 0.791
+          "ratio": 0.0071
         },
         {
           "file": "b225f25f-2e31-4058-88e3-0ec99dc8ffce-3.jpg",
           "captureIndex": 3,
-          "ratio": 0.8094
+          "ratio": 0.7262
         }
       ],
-      "sessionMeanRatio": 0.8279,
+      "sessionMeanRatio": 0.5202,
       "verdictAtConfiguredThreshold": "nice"
     }
   ]

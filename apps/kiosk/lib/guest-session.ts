@@ -1,7 +1,7 @@
 import { captureAnalyzedJpeg } from "@/lib/capture";
 import { finalImageUrl, SHOT_COUNT } from "@/lib/contracts";
 import type { PresignRequest, ShotIndex, Verdict } from "@/lib/contracts";
-import type { Face } from "@/lib/overlay";
+import type { DetectedFace, DetectFacesOptions } from "@/lib/vision/detect-faces";
 import { openManagedSession, type ManagedSession } from "@/lib/socket";
 import { requestPresign, uploadJpeg, UploadConflictError } from "@/lib/upload";
 
@@ -59,7 +59,7 @@ export type GuestSessionInput = {
   /** Seconds of countdown before each shot. */
   countdownSeconds: number;
   /** Still-frame face detector run on the exact captured JPEG for each shot. */
-  detectFaces: (frame: ImageBitmap) => Promise<Face[]>;
+  detectFaces: (frame: ImageBitmap, options?: DetectFacesOptions) => Promise<DetectedFace[]>;
   onPhase: (phase: GuestPhase) => void;
 };
 

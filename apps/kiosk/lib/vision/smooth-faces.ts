@@ -1,4 +1,5 @@
-import type { Face, Point } from "@/lib/overlay";
+import type { Point } from "@/lib/overlay";
+import type { DetectedFace } from "./detect-faces";
 
 function blend(previous: number, current: number, weight: number): number {
   return current + (previous - current) * weight;
@@ -11,13 +12,16 @@ function blendPoint(previous: Point, current: Point, weight: number): Point {
   };
 }
 
-export function smoothFaces(previous: readonly Face[], current: readonly Face[]): Face[] {
+export function smoothFaces(
+  previous: readonly DetectedFace[],
+  current: readonly DetectedFace[],
+): DetectedFace[] {
   if (previous.length !== current.length) return [...current];
 
   const available = new Set(previous);
   return current.map((face) => {
     const limit = face.box.width * 0.2;
-    let match: Face | undefined;
+    let match: DetectedFace | undefined;
     let distance = limit;
     for (const candidate of available) {
       const movement = Math.hypot(face.nose.x - candidate.nose.x, face.nose.y - candidate.nose.y);
@@ -30,7 +34,7 @@ export function smoothFaces(previous: readonly Face[], current: readonly Face[])
     available.delete(match);
     // Give quick movements more weight so the hat catches up promptly.
     const weight = 0.35 * (1 - distance / limit);
-    return {
+    const smoothed: DetectedFace = {
       ...face,
       box: {
         ...blendPoint(match.box, face.box, weight),
@@ -43,5 +47,13 @@ export function smoothFaces(previous: readonly Face[], current: readonly Face[])
       mouthLeft: blendPoint(match.mouthLeft, face.mouthLeft, weight),
       mouthRight: blendPoint(match.mouthRight, face.mouthRight, weight),
     };
+    if (face.smileScore !== undefined && match.smileScore !== undefined) {
+      smoothed.smileScore = blend(match.smileScore, face.smileScore, weight);
+    } else if (face.smileScore !== undefined) {
+      smoothed.smileScore = face.smileScore;
+    } else if (match.smileScore !== undefined) {
+      smoothed.smileScore = match.smileScore;
+    }
+    return smoothed;
   });
 }

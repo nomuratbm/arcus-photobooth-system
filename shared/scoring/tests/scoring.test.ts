@@ -163,6 +163,43 @@ describe('computeSmileRatio', () => {
     expect(computeSmileRatio(face)).toBeCloseTo(0.6, 12);
     expect(face).toEqual(snapshot);
   });
+
+  it('15. prefers valid classifier smileScore in [0, 1] over mouthWidth / eyeDistance', () => {
+    const face = { ...makeFace(), smileScore: 0.92 }; // landmark ratio would be 0.60
+    expect(computeSmileRatio(face)).toBe(0.92);
+    expect(computeSmileRatio({ ...makeFace(), smileScore: 0 })).toBe(0);
+    expect(computeSmileRatio({ ...makeFace(), smileScore: 1 })).toBe(1);
+  });
+
+  it('16. returns null when smileScore is outside [0, 1], non-finite, or non-numeric', () => {
+    const invalidScores: unknown[] = [
+      -0.001,
+      -1,
+      1.001,
+      2,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      '0.5',
+      null,
+    ];
+    for (const bad of invalidScores) {
+      expect(
+        computeSmileRatio({ ...makeFace(), smileScore: bad as number }),
+      ).toBeNull();
+    }
+  });
+
+  it('17. still validates face geometry before returning smileScore', () => {
+    const collapsedEyes = {
+      ...makeFace({
+        leftEye: { x: 200, y: 180 },
+        rightEye: { x: 200, y: 180 },
+      }),
+      smileScore: 0.95,
+    };
+    expect(computeSmileRatio(collapsedEyes)).toBeNull();
+  });
 });
 
 describe('aggregateRatio', () => {
@@ -233,6 +270,13 @@ describe('aggregateRatio', () => {
     expect(second).toBe(first);
     expect(third).toBe(first);
     expect(faces).toEqual(snapshot);
+  });
+
+  it('12. aggregates classifier smileScore across usable faces and excludes invalid smileScore', () => {
+    const happy = { ...faceWithRatio(0.4, 0), smileScore: 0.9 };
+    const neutral = { ...faceWithRatio(0.9, 250), smileScore: 0.1 };
+    const invalidScore = { ...faceWithRatio(0.8, 500), smileScore: 1.5 };
+    expect(aggregateRatio([happy, neutral, invalidScore])).toBeCloseTo(0.5, 12);
   });
 });
 

@@ -196,7 +196,7 @@ describe("presign handler", () => {
   it("uses the equal capture mean only on shot 3 and supports the injected verdict function", async () => {
     for (const custom of [false, true]) {
       ddb = makeMockDdb([makeConnectedItem()]);
-      const ratios = [0.3, 0.3, 1.2];
+      const ratios = [0.1, 0.1, 1.0];
       for (const index of [1, 2, 3]) {
         const result = await handler(makeEvent("POST", {
           photoId: VALID_ID, index,
@@ -216,7 +216,7 @@ describe("presign handler", () => {
         if (index < 3) expect(JSON.parse(result.body)).not.toHaveProperty("verdict");
         else expect(JSON.parse(result.body).verdict).toBe(custom ? "nice" : "naughty");
       }
-      expect(ddb.items.get(VALID_ID)?.smileRatio).toBeCloseTo(0.6);
+      expect(ddb.items.get(VALID_ID)?.smileRatio).toBeCloseTo(0.4);
     }
   });
 

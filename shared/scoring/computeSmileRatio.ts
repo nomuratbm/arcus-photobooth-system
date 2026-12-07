@@ -37,11 +37,17 @@ export function distance2D(a: Point, b: Point): number {
 }
 
 /**
- * Computes the dimensionless smile ratio for a single face:
- * `distance(mouthLeft, mouthRight) / distance(leftEye, rightEye)`.
+ * Computes the smile score for a single face.
  *
- * Returns `null` when the face structure or landmarks are invalid, contain
- * non-finite coordinates, or when `eyeDistance` is zero / non-positive.
+ * Validates `box`, `confidence`, `nose`, the four eye/mouth landmarks, and a
+ * positive `eyeDistance`. When `face.smileScore` is provided, validates it is
+ * a finite number in `[0, 1]` and returns it; otherwise falls back to the
+ * dimensionless `distance(mouthLeft, mouthRight) / distance(leftEye, rightEye)`
+ * ratio for landmark-only callers.
+ *
+ * Returns `null` when the face structure, landmarks, or `smileScore` are
+ * invalid, contain non-finite coordinates, or when `eyeDistance` is zero /
+ * non-positive.
  */
 export function computeSmileRatio(face: SmileLandmarks): number | null {
   if (!isPlainObject(face)) {
@@ -75,6 +81,13 @@ export function computeSmileRatio(face: SmileLandmarks): number | null {
   const eyeDistance = distance2D(face.leftEye, face.rightEye);
   if (!Number.isFinite(eyeDistance) || eyeDistance <= 0) {
     return null;
+  }
+
+  if (face.smileScore !== undefined) {
+    if (!isFiniteNumber(face.smileScore) || face.smileScore < 0 || face.smileScore > 1) {
+      return null;
+    }
+    return face.smileScore;
   }
 
   const mouthDistance = distance2D(face.mouthLeft, face.mouthRight);
