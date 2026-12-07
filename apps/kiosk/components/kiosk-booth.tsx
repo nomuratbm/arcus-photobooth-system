@@ -6,7 +6,6 @@ import { BoothNotice, BoothStatus, PhotoResult } from "@/components/photo-result
 import { CountdownOverlay } from "@/components/countdown-overlay";
 import { FaceGuide } from "@/components/face-guide";
 import { LiveHatOverlay } from "@/components/live-hat-overlay";
-import { SmileMeterStub } from "@/components/smile-meter";
 import {
   COUNTDOWN_OPTIONS,
   COUNTDOWN_SECONDS,
@@ -206,7 +205,6 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
 
   const label = statusLabel(phase, cameraError, cameraReady, countdownSeconds);
   const showProgress = phase.type === "uploading" || phase.type === "processing";
-  const showSmileMeter = phase.type === "idle" && cameraReady && cameraError === null;
   const cooldownSeconds =
     phase.type === "cooldown" ? phase.seconds : phase.type === "idle" ? idleCooldown : 0;
 
@@ -230,7 +228,6 @@ export function KioskBooth({ config }: { config: BoothConfig }) {
           )}
           {cooldownSeconds > 0 ? <NextPhotoTimer seconds={cooldownSeconds} /> : null}
           {phase.type === "idle" && cameraReady && cameraError === null ? <FaceGuide /> : null}
-          {showSmileMeter ? <SmileMeterStub /> : null}
           {phase.type === "countdown" ? (
             <CountdownOverlay seconds={phase.seconds} shot={phase.shot} />
           ) : null}

@@ -1,6 +1,8 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import { HatOverlay, type Face } from "@/lib/overlay";
 import { KIOSK_COPY, type LiveHintCode } from "@/lib/kiosk-copy";
+import { SmileMeter } from "@/components/smile-meter";
+import { aggregateRatio } from "@/lib/scoring";
 import { getLiveHint } from "@/lib/vision/live-hints";
 import { smoothFaces } from "@/lib/vision/smooth-faces";
 
@@ -15,6 +17,9 @@ interface LiveHatOverlayProps {
 export function LiveHatOverlay({ videoRef, detectFaces }: LiveHatOverlayProps) {
   const [faces, setFaces] = useState<Face[]>([]);
   const [hint, setHint] = useState<LiveHintCode | null>(null);
+  // The meter reads the same smoothed faces the hats are placed on, and the same
+  // aggregation the per-shot analysis uploads, so live and verdict never diverge.
+  const smileRatio = useMemo(() => aggregateRatio(faces), [faces]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -131,6 +136,7 @@ export function LiveHatOverlay({ videoRef, detectFaces }: LiveHatOverlayProps) {
   return (
     <>
       <HatOverlay videoRef={videoRef} faces={faces} />
+      {smileRatio !== null ? <SmileMeter ratio={smileRatio} /> : null}
       <div role="status" className="pointer-events-none absolute inset-x-0 top-4 flex justify-center px-4">
         {hint && <p className="rounded-full bg-black/65 px-4 py-2 text-center text-sm text-white">
           {KIOSK_COPY.liveHints[hint]}
