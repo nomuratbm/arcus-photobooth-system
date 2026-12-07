@@ -7,12 +7,10 @@ export const SESSION_COOKIE = "kiosk_admin";
 export const SESSION_TTL_SECONDS = 60 * 60 * 8;
 
 /**
- * Print-desk access control is intentionally disabled: anyone who navigates
- * to /print can view and use the desk without a passcode. Flip this back to
- * true to re-enable the gate — the login form, session cookie, token
- * verification and rate limiting below are all kept intact for that purpose.
+ * Print-desk access control is enabled: /print requires the staff passcode
+ * before the desk renders or serves photos.
  */
-export const ADMIN_AUTH_ENABLED = false;
+export const ADMIN_AUTH_ENABLED = true;
 
 const TOKEN_RE = /^(\d+)\.([0-9a-f]{64})$/;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
@@ -27,8 +25,17 @@ type AttemptBucket = {
 
 const failedAttempts = new Map<string, AttemptBucket>();
 
+/**
+ * Staff passcode gating /print. Server-only, read at request time and never
+ * inlined into a client bundle. AWS Amplify Hosting reserves BUCKET_NAME and
+ * the AWS_/AMPLIFY_ prefixes for its own use, so hosted deployments set
+ * PHOTOBOOTH_ADMIN_PASSWORD in the branch environment variables; plain
+ * ADMIN_PASSWORD (from apps/kiosk/.env.local) remains the local fallback.
+ */
 export function getConfiguredAdminPassword(): string | null {
-  const value = process.env.ADMIN_PASSWORD?.trim();
+  const value =
+    process.env.PHOTOBOOTH_ADMIN_PASSWORD?.trim() ||
+    process.env.ADMIN_PASSWORD?.trim();
   return value ? value : null;
 }
 

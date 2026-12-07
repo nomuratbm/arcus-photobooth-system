@@ -5,7 +5,7 @@ export type LoginErrorKind = "invalid" | "rate_limit" | "unconfigured" | null;
 
 function errorMessage(error: LoginErrorKind, configured: boolean): string | null {
   if (!configured || error === "unconfigured") {
-    return "Admin access is not configured. Set ADMIN_PASSWORD on the server.";
+    return "Admin access is not configured. Set PHOTOBOOTH_ADMIN_PASSWORD on the server.";
   }
   if (error === "rate_limit") {
     return "Too many failed attempts. Wait 15 minutes before trying again.";
