@@ -247,7 +247,7 @@ export async function listProcessedPhotos(
     // Names only, never values: hosted misconfiguration becomes diagnosable
     // from the API response alone, without console or log access.
     const missing = [
-      !bucket && "PHOTOBOOTH_BUCKET_NAME (or BUCKET_NAME)",
+      !bucket && "NEXT_PUBLIC_BUCKET_NAME (or BUCKET_NAME)",
       !region && "PHOTOBOOTH_AWS_REGION (or AWS_REGION)",
       !domain && "NEXT_PUBLIC_CLOUDFRONT_DOMAIN (or CLOUDFRONT_DOMAIN)",
     ].filter(Boolean);

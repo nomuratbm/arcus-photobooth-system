@@ -17,16 +17,14 @@ export function resolveAwsRegion(): string {
 
 /**
  * Name of the photo storage bucket for the kiosk's own server-side S3 reads
- * (print desk and the /api/photo proxy). AWS Amplify Hosting provides
- * BUCKET_NAME automatically from a connected S3 integration and reserves it,
- * so a console-set BUCKET_NAME never reaches the SSR runtime. Hosted
- * deployments therefore set PHOTOBOOTH_BUCKET_NAME instead; plain BUCKET_NAME
- * (from the repo .env files) still works for local development and any host
- * without that reservation.
+ * (print desk and the /api/photo proxy). Hosted deployments set
+ * NEXT_PUBLIC_BUCKET_NAME at build time so Next.js inlines the value without
+ * relying on Amplify passing it through to the SSR runtime. Plain BUCKET_NAME
+ * remains the runtime fallback for local development and other hosts.
  */
 export function resolveBucketName(): string {
   return (
-    process.env.PHOTOBOOTH_BUCKET_NAME?.trim() ||
+    process.env.NEXT_PUBLIC_BUCKET_NAME?.trim() ||
     process.env.BUCKET_NAME?.trim() ||
     ""
   );
