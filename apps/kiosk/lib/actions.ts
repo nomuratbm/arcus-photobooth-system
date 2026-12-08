@@ -8,8 +8,7 @@ import {
   checkLoginRateLimit,
   clearLoginAttempts,
   createAdminSessionToken,
-  getConfiguredAdminPassword,
-  passwordsMatch,
+  isValidAdminPattern,
   recordFailedLoginAttempt,
 } from "@/lib/auth";
 
@@ -23,26 +22,20 @@ async function resolveClientKey(): Promise<string> {
 }
 
 export async function loginAdmin(formData: FormData): Promise<void> {
-  const expected = getConfiguredAdminPassword();
-  if (!expected) {
-    redirect("/print?error=unconfigured");
-  }
-
   const clientKey = await resolveClientKey();
   const limit = checkLoginRateLimit(clientKey);
   if (!limit.allowed) {
     redirect("/print?error=rate_limit");
   }
 
-  const password = String(formData.get("password") ?? "");
-  if (!passwordsMatch(password, expected)) {
+  if (!isValidAdminPattern(formData.get("pattern"))) {
     recordFailedLoginAttempt(clientKey);
     redirect("/print?error=1");
   }
 
   clearLoginAttempts(clientKey);
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, createAdminSessionToken(expected), adminCookieOptions());
+  jar.set(SESSION_COOKIE, createAdminSessionToken(), adminCookieOptions());
   redirect("/print");
 }
 

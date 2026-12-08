@@ -7,7 +7,7 @@ export const SESSION_COOKIE = "kiosk_admin";
 export const SESSION_TTL_SECONDS = 60 * 60 * 8;
 
 /**
- * Print-desk access control is enabled: /print requires the staff passcode
+ * Print-desk access control is enabled: /print requires the staff pattern
  * before the desk renders or serves photos.
  */
 export const ADMIN_AUTH_ENABLED = true;
@@ -25,51 +25,44 @@ type AttemptBucket = {
 
 const failedAttempts = new Map<string, AttemptBucket>();
 
-/**
- * Staff passcode gating /print. Server-only, read at request time and never
- * inlined into a client bundle. AWS Amplify Hosting reserves BUCKET_NAME and
- * the AWS_/AMPLIFY_ prefixes for its own use, so hosted deployments set
- * PHOTOBOOTH_ADMIN_PASSWORD in the branch environment variables; plain
- * ADMIN_PASSWORD (from apps/kiosk/.env.local) remains the local fallback.
- */
-export function getConfiguredAdminPassword(): string | null {
-  const value =
-    process.env.PHOTOBOOTH_ADMIN_PASSWORD?.trim() ||
-    process.env.ADMIN_PASSWORD?.trim();
-  return value ? value : null;
+// Row-major tiles: 1–3 top, 4–6 middle, 7–9 bottom. Keep the credential
+// server-only; the client receives neither the pattern nor its expected hash.
+// This shared convenience lock is known to anyone with source access.
+const ADMIN_PATTERN = "321478965";
+
+export function isValidAdminPattern(candidate: unknown): boolean {
+  return (
+    typeof candidate === "string" &&
+    /^[1-9]{9}$/.test(candidate) &&
+    passwordsMatch(candidate, ADMIN_PATTERN)
+  );
 }
 
-export function isAdminAuthConfigured(): boolean {
-  return getConfiguredAdminPassword() !== null;
-}
-
-export function passwordsMatch(left: string, right: string): boolean {
+function passwordsMatch(left: string, right: string): boolean {
   const a = createHash("sha256").update(left).digest();
   const b = createHash("sha256").update(right).digest();
   return timingSafeEqual(a, b);
 }
 
-function signSessionExpiry(password: string, expiresAtSeconds: number): string {
-  return createHmac("sha256", password)
-    .update(`arcus-kiosk-admin:v2:${expiresAtSeconds}`)
+function signSessionExpiry(expiresAtSeconds: number): string {
+  return createHmac("sha256", ADMIN_PATTERN)
+    .update(`arcus-kiosk-admin:pattern:v3:${expiresAtSeconds}`)
     .digest("hex");
 }
 
 export function createAdminSessionToken(
-  password: string,
   nowSeconds = Math.floor(Date.now() / 1000),
 ): string {
   const expiresAt = nowSeconds + SESSION_TTL_SECONDS;
-  const signature = signSessionExpiry(password, expiresAt);
+  const signature = signSessionExpiry(expiresAt);
   return `${expiresAt}.${signature}`;
 }
 
 export function verifyAdminSessionToken(
   token: string | undefined,
-  password: string | null,
   nowSeconds = Math.floor(Date.now() / 1000),
 ): boolean {
-  if (!token || !password) return false;
+  if (!token) return false;
 
   const match = TOKEN_RE.exec(token);
   if (!match) return false;
@@ -84,7 +77,7 @@ export function verifyAdminSessionToken(
     return false;
   }
 
-  const expectedSignature = signSessionExpiry(password, expiresAt);
+  const expectedSignature = signSessionExpiry(expiresAt);
   return passwordsMatch(match[2], expectedSignature);
 }
 
@@ -101,12 +94,9 @@ export function adminCookieOptions() {
 export async function verifyAdminSession(): Promise<boolean> {
   if (!ADMIN_AUTH_ENABLED) return true;
 
-  const password = getConfiguredAdminPassword();
-  if (!password) return false;
-
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
-  return verifyAdminSessionToken(token, password);
+  return verifyAdminSessionToken(token);
 }
 
 function pruneAttempts(bucket: AttemptBucket, nowMs: number): number[] {

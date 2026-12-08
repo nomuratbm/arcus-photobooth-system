@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { logoutAdmin } from "@/lib/actions";
-import { isAdminAuthConfigured, verifyAdminSession } from "@/lib/auth";
+import { verifyAdminSession } from "@/lib/auth";
 import { LoginForm, type LoginErrorKind } from "@/components/login-form";
 import { PrintGallery } from "./_components/print-gallery";
 import "./print.css";
@@ -10,7 +10,6 @@ export const dynamic = "force-dynamic";
 function parseLoginError(value: string | undefined): LoginErrorKind {
   if (value === "1") return "invalid";
   if (value === "rate_limit") return "rate_limit";
-  if (value === "unconfigured") return "unconfigured";
   return null;
 }
 
@@ -23,11 +22,8 @@ export default async function PrintPage({
 
   if (!isAdmin) {
     return (
-      <main className="grid min-h-dvh place-items-center px-6">
-        <LoginForm
-          error={parseLoginError(params.error)}
-          configured={isAdminAuthConfigured()}
-        />
+      <main className="grid min-h-dvh place-items-center px-6 py-8">
+        <LoginForm error={parseLoginError(params.error)} />
       </main>
     );
   }
