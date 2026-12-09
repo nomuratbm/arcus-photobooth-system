@@ -40,6 +40,11 @@ async function convertToPng(jpeg: Blob): Promise<Blob> {
   }
 }
 
+/** Saves the full-resolution final strip as `{photoId}.jpg` without re-encoding. */
+export async function saveStripAsJpeg(photo: Downloadable): Promise<void> {
+  saveBlob(await fetchJpeg(photo), `${photo.photoId}.jpg`);
+}
+
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");

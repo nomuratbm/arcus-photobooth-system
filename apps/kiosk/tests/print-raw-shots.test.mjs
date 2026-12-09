@@ -22,6 +22,8 @@ const { DEV_SAMPLE_PHOTOS, DEV_SAMPLE_RAW_PHOTOS } = await import(
   "../app/print/_lib/dev-samples.ts"
 );
 
+const { saveRawShots, saveStripAsJpeg } = await import("../lib/download.ts");
+
 const here = dirname(fileURLToPath(import.meta.url));
 const SESSION = "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 const OTHER = "0a0b0c0d-1e2f-4a3b-9c8d-7e6f5a4b3c2d";
@@ -232,4 +234,138 @@ test("every development sample url is a real JPEG on disk", () => {
     assert.equal(bytes[2], 0xff, `${url} start marker`);
     assert.ok(bytes.length > 1000, `${url} looks truncated`);
   }
+});
+
+function mockDownloadBrowser(t) {
+  const blobs = [];
+  const downloads = [];
+  const removed = [];
+  const cleanup = [];
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: {
+      createElement(tag) {
+        // A JPEG download must not create a canvas or re-encode the strip.
+        assert.equal(tag, "a");
+        return {
+          href: "",
+          download: "",
+          click() {
+            downloads.push({ href: this.href, filename: this.download });
+          },
+          remove() {
+            removed.push(this);
+          },
+        };
+      },
+      body: { append() {} },
+    },
+  });
+  t.after(() => {
+    if (originalDocument) {
+      Object.defineProperty(globalThis, "document", originalDocument);
+    } else {
+      delete globalThis.document;
+    }
+  });
+  t.mock.method(URL, "createObjectURL", (blob) => {
+    blobs.push(blob);
+    return `blob:download-${blobs.length}`;
+  });
+  const revoke = t.mock.method(URL, "revokeObjectURL", () => {});
+  t.mock.method(globalThis, "setTimeout", (callback, delay) => {
+    cleanup.push({ callback, delay });
+    return 0;
+  });
+  return { blobs, downloads, removed, cleanup, revoke };
+}
+
+const remoteStrip = {
+  key: `final/${SESSION}.jpg`,
+  photoId: SESSION,
+  url: `https://d111111abcdef8.cloudfront.net/final/${SESSION}.jpg`,
+  lastModified: "2026-12-06T12:00:00.000Z",
+  verdict: "nice",
+};
+
+test("saving a final strip proxies CloudFront and preserves the original JPEG bytes", async (t) => {
+  const browser = mockDownloadBrowser(t);
+  const bytes = readFileSync(resolve(here, "../public/samples/strip-sample.jpg"));
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    new Response(bytes, { headers: { "Content-Type": "image/jpeg" } }),
+  );
+
+  await saveStripAsJpeg(remoteStrip);
+
+  assert.deepEqual(fetchMock.mock.calls.map((call) => call.arguments[0]), [
+    `/api/photo?id=${SESSION}`,
+  ]);
+  assert.deepEqual(browser.downloads, [
+    { href: "blob:download-1", filename: `${SESSION}.jpg` },
+  ]);
+  assert.equal(browser.blobs[0].type, "image/jpeg");
+  assert.deepEqual(Buffer.from(await browser.blobs[0].arrayBuffer()), bytes);
+  assert.equal(browser.removed.length, 1);
+  assert.equal(browser.cleanup.length, 1);
+  assert.equal(browser.cleanup[0].delay, 60_000);
+  assert.equal(browser.revoke.mock.callCount(), 0);
+  browser.cleanup[0].callback();
+  assert.deepEqual(browser.revoke.mock.calls[0].arguments, ["blob:download-1"]);
+});
+
+test("saving a development strip uses its same-origin fixture instead of the proxy", async (t) => {
+  const browser = mockDownloadBrowser(t);
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    new Response(new Blob(["sample"], { type: "image/jpeg" })),
+  );
+  const sample = DEV_SAMPLE_PHOTOS[0];
+
+  await saveStripAsJpeg(sample);
+
+  assert.equal(fetchMock.mock.calls[0].arguments[0], sample.url);
+  assert.equal(browser.downloads[0].filename, `${sample.photoId}.jpg`);
+});
+
+test("a failed strip response is not downloaded and a subsequent retry can succeed", async (t) => {
+  const browser = mockDownloadBrowser(t);
+  let attempts = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    attempts += 1;
+    return attempts === 1
+      ? new Response("Photo is not available.", { status: 502 })
+      : new Response(new Blob(["strip"], { type: "image/jpeg" }));
+  });
+
+  await assert.rejects(saveStripAsJpeg(remoteStrip), /Could not fetch.*502/);
+  assert.equal(browser.downloads.length, 0);
+  assert.equal(browser.blobs.length, 0);
+
+  await saveStripAsJpeg(remoteStrip);
+  assert.equal(browser.downloads.length, 1);
+});
+
+test("a strip network failure reaches the caller without saving an error file", async (t) => {
+  const browser = mockDownloadBrowser(t);
+  t.mock.method(globalThis, "fetch", async () => {
+    throw new Error("Network unavailable");
+  });
+
+  await assert.rejects(saveStripAsJpeg(remoteStrip), /Network unavailable/);
+  assert.equal(browser.downloads.length, 0);
+  assert.equal(browser.cleanup.length, 0);
+});
+
+test("raw-shot saving retains its shot-specific URL, filename, and bytes", async (t) => {
+  const browser = mockDownloadBrowser(t);
+  const bytes = readFileSync(resolve(here, "../public/samples/raw-sample-2.jpg"));
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    new Response(bytes, { headers: { "Content-Type": "image/jpeg" } }),
+  );
+  const raw = rawPhotoFromObject({ key: `raw/${SESSION}/2.jpg`, lastModifiedMs: 1 });
+
+  assert.equal(await saveRawShots([raw]), 0);
+  assert.equal(fetchMock.mock.calls[0].arguments[0], `/api/photo?id=${SESSION}&shot=2`);
+  assert.equal(browser.downloads[0].filename, `${SESSION}-2.jpg`);
+  assert.deepEqual(Buffer.from(await browser.blobs[0].arrayBuffer()), bytes);
 });

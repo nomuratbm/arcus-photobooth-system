@@ -37,7 +37,9 @@ export async function GET(request: Request) {
   }
 
   // Final strip: final/{photoId}.jpg via CloudFront.
-  const domain = process.env.NEXT_PUBLIC_CLOUDFRONT_DOMAIN?.trim();
+  const domain =
+    process.env.NEXT_PUBLIC_CLOUDFRONT_DOMAIN?.trim() ||
+    process.env.CLOUDFRONT_DOMAIN?.trim();
   if (!domain) {
     return Response.json({ error: "Unknown photo." }, { status: 404 });
   }

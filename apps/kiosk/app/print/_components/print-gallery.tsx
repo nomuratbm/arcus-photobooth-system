@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { saveRawShots } from "@/lib/download";
+import { saveRawShots, saveStripAsJpeg } from "@/lib/download";
 import { coerceRawPhoto, groupRawPhotosBySession } from "../_lib/raw-shots";
 import {
   isSafeGalleryUrl,
@@ -145,6 +145,8 @@ export function PrintGallery({
   );
   const [savingRaws, setSavingRaws] = useState(false);
   const [rawError, setRawError] = useState<string | null>(null);
+  const [savingStripKey, setSavingStripKey] = useState<string | null>(null);
+  const [stripError, setStripError] = useState<string | null>(null);
   const [filter, setFilter] = useState<VerdictFilter>("all");
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -442,6 +444,21 @@ export function PrintGallery({
     }
   }, [savingRaws, selectedRaws]);
 
+  const handleSaveStrip = useCallback(async (photo: ProcessedPhoto) => {
+    if (savingStripKey !== null) return;
+    setSavingStripKey(photo.key);
+    setStripError(null);
+    try {
+      await saveStripAsJpeg(photo);
+    } catch {
+      setStripError(
+        `Strip ${photo.photoId} could not be saved. Check your connection, then try again.`,
+      );
+    } finally {
+      setSavingStripKey(null);
+    }
+  }, [savingStripKey]);
+
   const handleImageError = useCallback((key: string) => {
     setBrokenKeys((prev) => {
       if (prev.has(key)) return prev;
@@ -565,6 +582,22 @@ export function PrintGallery({
           </div>
         ) : null}
 
+        {stripError !== null ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber/40 bg-amber/10 px-4 py-3 text-sm text-amber"
+          >
+            <span>{stripError}</span>
+            <button
+              type="button"
+              onClick={() => setStripError(null)}
+              className="underline underline-offset-4 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber"
+            >
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+
         {printError !== null ? (
           <div
             role="alert"
@@ -651,6 +684,7 @@ export function PrintGallery({
             {filteredPhotos.map((photo) => {
               const isBroken = brokenKeys.has(photo.key);
               const isPreparing = preparingKey === photo.key;
+              const isSavingStrip = savingStripKey === photo.key;
               const badgeText = verdictLabel(photo.verdict);
               // A strip's raw shots share its photoId as the session id.
               const sessionRaws = rawsBySession.get(photo.photoId) ?? [];
@@ -683,7 +717,7 @@ export function PrintGallery({
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 border-t border-paper/10 px-3.5 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-paper/10 px-3.5 py-3">
                     <div className="flex min-w-0 flex-col gap-1">
                       <span
                         className={`inline-flex w-fit items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${verdictBadgeClass(photo.verdict)}`}
@@ -699,15 +733,27 @@ export function PrintGallery({
                       </time>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => void handlePrintPhoto(photo)}
-                      disabled={isBroken || preparingKey !== null}
-                      aria-label={`Print ${badgeText.toLowerCase()} photo ${photo.photoId}`}
-                      className="shrink-0 rounded-full bg-amber px-4 py-1.5 text-sm font-semibold text-ink transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      {isPreparing ? "Preparing…" : "Print"}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveStrip(photo)}
+                        disabled={savingStripKey !== null}
+                        aria-label={`Save final strip ${photo.photoId} as JPG`}
+                        aria-busy={isSavingStrip}
+                        className="shrink-0 rounded-full border border-amber px-4 py-1.5 text-sm font-medium text-amber hover:bg-amber/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {isSavingStrip ? "Saving…" : "Save JPG"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handlePrintPhoto(photo)}
+                        disabled={isBroken || preparingKey !== null}
+                        aria-label={`Print ${badgeText.toLowerCase()} photo ${photo.photoId}`}
+                        className="shrink-0 rounded-full bg-amber px-4 py-1.5 text-sm font-semibold text-ink transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {isPreparing ? "Preparing…" : "Print"}
+                      </button>
+                    </div>
                   </div>
 
                   {sessionRaws.length > 0 ? (
